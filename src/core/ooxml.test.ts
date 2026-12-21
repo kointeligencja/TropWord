@@ -200,6 +200,78 @@ test('full-package export scrubs people.xml, commentsExtended, app.xml, customXm
   assert.equal(universalScan.passed, true);
 });
 
+test('P2 export removes <w:rsid> from word/styles.xml in redline and clean while keeping foreign rsid bytes', async () => {
+  const model = buildSampleItContractModel();
+  const baseBytes = await serializeModelToDocxBuffer(model);
+  const lawyer = 'r.pr. Jan Kowalski';
+  const anna = 'mec. Anna Nowak (Strona przeciwna)';
+  const foreignIns = `<w:ins w:id="7001" w:author="${anna}" w:date="2026-01-02T10:00:00Z" w:rsidR="CCCC1111"><w:r w:rsidR="CCCC2222"><w:t>Cudza wstawka</w:t></w:r></w:ins>`;
+
+  const withStylesRsids = async (includeForeign: boolean) => {
+    const zip = await JSZip.loadAsync(baseBytes);
+    const stylesXml = await zip.file('word/styles.xml')!.async('string');
+    const enrichedStyles = stylesXml.replace(
+      /(<w:styles\b[^>]*>)/,
+      '$1<w:rsid w:val="00112233"/><w:rsid w:val="00445566"/>',
+    );
+    assert.ok(enrichedStyles.includes('<w:rsid w:val="00112233"/>'));
+    assert.ok(enrichedStyles.includes('<w:rsid w:val="00445566"/>'));
+    zip.file('word/styles.xml', enrichedStyles);
+    if (includeForeign) {
+      const docXml = await zip.file('word/document.xml')!.async('string');
+      const withForeign = docXml.replace('</w:p>', `${foreignIns}</w:p>`);
+      assert.ok(withForeign.includes(foreignIns));
+      zip.file('word/document.xml', withForeign);
+    }
+    return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+  };
+  const parse = (bytes: Uint8Array) => parseDocxBuffer(bytes, { fileName: model.fileName });
+  const assertWellFormed = async (bytes: Uint8Array, label: string) => {
+    const zip = await JSZip.loadAsync(bytes);
+    for (const entry of Object.values(zip.files)) {
+      if (entry.dir || !/\.(?:xml|rels)$/i.test(entry.name)) continue;
+      const check = spawnSync('xmllint', ['--nonet', '--noout', '-'], { input: await entry.async('nodebuffer') });
+      assert.equal(check.status, 0, `${label} / ${entry.name}: ${check.stderr}`);
+    }
+  };
+
+  const baselineRedline = await exportDocxForClient(await parse(baseBytes), {
+    mode: 'redline',
+    lawyerAuthor: lawyer,
+    baseZipBytes: baseBytes,
+  });
+  const redlineBase = await withStylesRsids(true);
+  const redline = await exportDocxForClient(await parse(redlineBase), {
+    mode: 'redline',
+    lawyerAuthor: lawyer,
+    baseZipBytes: redlineBase,
+  });
+  assert.equal(redline.rsidStrippedCount, baselineRedline.rsidStrippedCount + 2);
+  const redlineZip = await JSZip.loadAsync(redline.buffer);
+  assert.equal(/w:rsid/i.test(await redlineZip.file('word/styles.xml')!.async('string')), false);
+  const redlineDoc = await redlineZip.file('word/document.xml')!.async('string');
+  assert.ok(redlineDoc.includes(foreignIns), 'foreign tracked change with its w:rsid* must stay byte-identical');
+  assert.equal(redline.assistantLeakCount, 0);
+  await assertWellFormed(redline.buffer, 'redline');
+
+  const baselineClean = await exportDocxForClient(await parse(baseBytes), {
+    mode: 'clean',
+    lawyerAuthor: lawyer,
+    baseZipBytes: baseBytes,
+  });
+  const cleanBase = await withStylesRsids(false);
+  const clean = await exportDocxForClient(await parse(cleanBase), {
+    mode: 'clean',
+    lawyerAuthor: lawyer,
+    baseZipBytes: cleanBase,
+  });
+  assert.equal(clean.rsidStrippedCount, baselineClean.rsidStrippedCount + 2);
+  const cleanZip = await JSZip.loadAsync(clean.buffer);
+  assert.equal(/w:rsid/i.test(await cleanZip.file('word/styles.xml')!.async('string')), false);
+  assert.equal(clean.assistantLeakCount, 0);
+  await assertWellFormed(clean.buffer, 'clean');
+});
+
 
 test('F4 nested text boxes never become anchors or break XML when body and table paragraphs are edited', async () => {
   const box = '<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" xmlns:v="urn:schemas-microsoft-com:vml"><mc:Choice Requires="wps"><w:drawing><wps:wsp><wps:txbx><w:txbxContent><w:p><w:r><w:t>pole nowsze</w:t></w:r></w:p></w:txbxContent></wps:txbx></wps:wsp></w:drawing></mc:Choice><mc:Fallback><w:pict><v:shape><v:textbox><w:txbxContent><w:p><w:r><w:t>pole starsze</w:t></w:r></w:p></w:txbxContent></v:textbox></v:shape></w:pict></mc:Fallback></mc:AlternateContent>';

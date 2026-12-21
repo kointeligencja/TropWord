@@ -341,10 +341,13 @@ export async function scanDocxZipForLeaks(
 function stripExportRsids(
   xml: string,
   fromAuthor: string,
-  isSettings: boolean,
+  partName: string,
   ownAuthors: ReadonlySet<string> = new Set([fromAuthor]),
   preparsedRoots?: XmlElementSpan[],
 ) {
+  const lowerPart = partName.toLowerCase();
+  const isSettings = lowerPart === 'word/settings.xml';
+  const isStyles = lowerPart === 'word/styles.xml';
   if (!isSettings && !xml.includes('rsid')) return { xml, count: 0 };
   const edits: Array<{ start: number; end: number; replacement: string }> = [];
   let count = 0;
@@ -361,6 +364,11 @@ function stripExportRsids(
     const author = readRevisionAuthor(open);
     const keepHere = author === undefined ? keep : author !== fromAuthor;
     if (isSettings && name === 'w:rsids') {
+      edits.push({ start, end, replacement: '' });
+      count += 1;
+      return;
+    }
+    if (isStyles && !keepHere && name === 'w:rsid') {
       edits.push({ start, end, replacement: '' });
       count += 1;
       return;
@@ -672,7 +680,7 @@ export async function remapAssistantAuthorInDocxZip(
       if (blocker) throw new Error(blocker);
     }
 
-    const stripped = stripExportRsids(xml, fromAuthor, lower === 'word/settings.xml', ownAuthors, roots);
+    const stripped = stripExportRsids(xml, fromAuthor, lower, ownAuthors, roots);
     xml = stripped.xml;
     rsidStrippedCount += stripped.count;
     if (stripped.count > 0) roots = undefined;

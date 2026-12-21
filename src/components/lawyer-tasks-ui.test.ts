@@ -11,7 +11,14 @@ import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { LawyerInstructionView } from '../core/types';
-import { formatSelectionReference, formatTasksForAssistant } from '../core/lawyer-tasks';
+import {
+  formatSelectionReference,
+  formatTasksForAssistant,
+  instructionCharCounter,
+  LAWYER_TASK_LIMITS,
+  LAWYER_TASK_PASTE_TRUNCATION_NOTICE,
+  pasteExceedsInstructionLimit,
+} from '../core/lawyer-tasks';
 import { buildTaskMarkerCss } from './task-marker-style';
 import { isFolioAppShortcut, shouldIgnoreAssignShortcutElement } from './folio-shortcuts';
 import { InspectorPanel } from './InspectorPanel';
@@ -124,6 +131,44 @@ test('InspectorPanel / ChangesTab renders ZERO task UI at 0 tasks & composer clo
   // Strict zero-confusion check inside the task section markup.
   const sectionSlice = htmlOne.slice(htmlOne.indexOf('lawyer-tasks-section'), htmlOne.indexOf('</section>'));
   assert.doesNotMatch(sectionSlice, /komentarz|wątek|uwaga|polecenia/i);
+});
+
+test('task instruction counter and paste-truncation detection respect the limit and stay free of comment terminology', () => {
+  const limit = LAWYER_TASK_LIMITS.instruction;
+  assert.equal(instructionCharCounter(1600), null);
+  assert.equal(instructionCharCounter(1601), `1601/${limit} znaków`);
+  assert.equal(instructionCharCounter(limit), `${limit}/${limit} znaków`);
+
+  assert.equal(pasteExceedsInstructionLimit('a'.repeat(limit - 5), limit - 5, limit - 5, '12345'), false);
+  assert.equal(pasteExceedsInstructionLimit('a'.repeat(limit - 5), limit - 5, limit - 5, '123456'), true);
+  assert.equal(pasteExceedsInstructionLimit('a'.repeat(limit), 0, 100, 'x'.repeat(100)), false);
+  assert.equal(pasteExceedsInstructionLimit('a'.repeat(limit), 0, 100, 'x'.repeat(101)), true);
+  assert.equal(pasteExceedsInstructionLimit('abc', 99, 120, 'x'.repeat(limit - 3)), false);
+  assert.equal(pasteExceedsInstructionLimit('abc', -5, 2, 'x'.repeat(limit)), true);
+
+  assert.equal(LAWYER_TASK_PASTE_TRUNCATION_NOTICE, `Skrócono wklejony tekst do limitu ${limit} znaków.`);
+  assert.doesNotMatch(LAWYER_TASK_PASTE_TRUNCATION_NOTICE, /komentarz|wątek|uwaga|polecenia/i);
+
+  // The open composer markup (with the new counter/hint area) keeps the existing copy guard.
+  const htmlComposer = renderToStaticMarkup(
+    createElement(LawyerTasksSection, {
+      tasks: [],
+      composerTarget: { stableIds: ['pid_1A2B3C4D'], quote: 'termin płatności 14 dni', locationLabel: '§ 2 ust. 1' },
+      hasCurrentSelection: true,
+      onCancelComposer: () => undefined,
+      onCreateTask: async () => true,
+      onUpdateTask: async () => true,
+      onRepinTask: async () => true,
+      onDeleteTask: async () => undefined,
+      onClearDone: async () => undefined,
+      onCopyAllForAssistant: () => undefined,
+      onJumpToTask: () => undefined,
+      onJumpToLinkedChange: () => undefined,
+    }),
+  );
+  assert.equal(htmlComposer.includes('data-testid="task-composer-textarea"'), true);
+  assert.equal(htmlComposer.includes('data-testid="task-composer-counter"'), true);
+  assert.doesNotMatch(htmlComposer, /komentarz|wątek|uwaga|polecenia/i);
 });
 
 test('isFolioAppShortcut whitelists ⌘⇧. (`Period`) and never binds ⌘⇧L', () => {

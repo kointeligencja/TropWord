@@ -32,6 +32,30 @@ export const LAWYER_TASK_LIMITS = {
   selectionStaleMs: 5 * 60 * 1000,
 } as const;
 
+/** Character counter appears once the instruction text gets this close to the limit. */
+export const LAWYER_TASK_COUNTER_THRESHOLD = 1600;
+
+/** Inline notice shown when a paste had to be shortened to the instruction limit. */
+export const LAWYER_TASK_PASTE_TRUNCATION_NOTICE =
+  `Skrócono wklejony tekst do limitu ${LAWYER_TASK_LIMITS.instruction} znaków.`;
+
+/** Counter label for a task instruction textarea above the threshold, or null when no counter is shown. */
+export function instructionCharCounter(length: number): string | null {
+  return length > LAWYER_TASK_COUNTER_THRESHOLD ? `${length}/${LAWYER_TASK_LIMITS.instruction} znaków` : null;
+}
+
+/** True when pasting `pasted` over the selected range of `current` would exceed the instruction limit. */
+export function pasteExceedsInstructionLimit(
+  current: string,
+  selectionStart: number,
+  selectionEnd: number,
+  pasted: string,
+): boolean {
+  const start = Math.max(0, Math.min(selectionStart, current.length));
+  const end = Math.max(start, Math.min(selectionEnd, current.length));
+  return current.length - (end - start) + pasted.length > LAWYER_TASK_LIMITS.instruction;
+}
+
 const STABLE_ID_RE = /^pid_[0-9A-F]{8}$/;
 
 /** Collapses every run of whitespace (incl. NBSP) to one space, trims. The one normal form for quote matching. */

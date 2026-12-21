@@ -23,7 +23,12 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { LawyerInstructionView } from '../../core/types';
-import { LAWYER_TASK_LIMITS } from '../../core/lawyer-tasks';
+import {
+  instructionCharCounter,
+  LAWYER_TASK_LIMITS,
+  LAWYER_TASK_PASTE_TRUNCATION_NOTICE,
+  pasteExceedsInstructionLimit,
+} from '../../core/lawyer-tasks';
 import { humanLocationLabel, useAnchorLabeler } from '../para-label';
 
 export interface TaskComposerTarget {
@@ -102,10 +107,12 @@ export function LawyerTasksSection({
   const [showProposed, setShowProposed] = useState(false);
   const [showDone, setShowDone] = useState(false);
   const [draft, setDraft] = useState('');
+  const [draftLimitNotice, setDraftLimitNotice] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [dispatching, setDispatching] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState('');
+  const [editLimitNotice, setEditLimitNotice] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const editRef = useRef<HTMLTextAreaElement>(null);
@@ -136,6 +143,7 @@ export function LawyerTasksSection({
     if (prevTargetKeyRef.current !== nextKey) {
       prevTargetKeyRef.current = nextKey;
       setDraft('');
+      setDraftLimitNotice(false);
     }
     if (!composerTarget) return;
     setExpanded(true);
@@ -236,6 +244,21 @@ export function LawyerTasksSection({
     }
   };
 
+  const cancelComposer = () => {
+    if (draft.trim().length > 80 && !window.confirm('Odrzucić wpisaną treść zadania dla Asystenta?')) {
+      return;
+    }
+    setDraft('');
+    setDraftLimitNotice(false);
+    onCancelComposer();
+  };
+
+  const closeEdit = () => {
+    setEditingId(null);
+    setEditDraft('');
+    setEditLimitNotice(false);
+  };
+
   const submitComposer = async (sendNow = false) => {
     if (!composerTarget || submitting) return;
     const trimmed = draft.trim();
@@ -243,7 +266,10 @@ export function LawyerTasksSection({
     setSubmitting(true);
     try {
       const ok = await onCreateTask(trimmed, composerTarget, sendNow ? { sendNow: true } : undefined);
-      if (ok) setDraft('');
+      if (ok) {
+        setDraft('');
+        setDraftLimitNotice(false);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -256,10 +282,7 @@ export function LawyerTasksSection({
     setBusyId(task.id);
     try {
       const ok = await onUpdateTask(task.id, { instruction: trimmed, expectedUpdatedAt: task.updatedAt });
-      if (ok) {
-        setEditingId(null);
-        setEditDraft('');
-      }
+      if (ok) closeEdit();
     } finally {
       setBusyId(null);
     }
@@ -373,7 +396,25 @@ export function LawyerTasksSection({
               data-testid="task-edit-textarea"
               value={editDraft}
               maxLength={LAWYER_TASK_LIMITS.instruction}
-              onChange={(e) => setEditDraft(e.target.value)}
+              onChange={(e) => {
+                const value = e.target.value;
+                setEditDraft(value);
+                if (value.length < LAWYER_TASK_LIMITS.instruction) setEditLimitNotice(false);
+              }}
+              onPaste={(e) => {
+                const pasted = e.clipboardData.getData('text');
+                const el = e.currentTarget;
+                if (
+                  pasteExceedsInstructionLimit(
+                    editDraft,
+                    el.selectionStart ?? editDraft.length,
+                    el.selectionEnd ?? editDraft.length,
+                    pasted,
+                  )
+                ) {
+                  setEditLimitNotice(true);
+                }
+              }}
               onKeyDown={(e) => {
                 if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
                   e.preventDefault();
@@ -382,32 +423,47 @@ export function LawyerTasksSection({
                 } else if (e.key === 'Escape') {
                   e.preventDefault();
                   e.stopPropagation();
-                  setEditingId(null);
-                  setEditDraft('');
+                  closeEdit();
                 }
               }}
               className="w-full px-2 py-1.5 text-label text-ink bg-canvas border border-edge rounded-ui resize-y focus:outline-none focus:ring-1 focus:ring-focus"
             />
-            <div className="flex items-center justify-end gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingId(null);
-                  setEditDraft('');
-                }}
-                className="px-2 py-1 text-[11px] font-medium action-secondary"
+            {editLimitNotice && (
+              <p
+                data-testid="task-edit-limit-notice"
+                role="status"
+                className="text-[11px] leading-4 text-danger"
               >
-                Anuluj
-              </button>
-              <button
-                type="button"
-                data-testid="task-edit-save"
-                disabled={isBusy || !editDraft.trim()}
-                onClick={() => void submitEdit(task)}
-                className="px-2 py-1 text-[11px] font-medium action-primary"
+                {LAWYER_TASK_PASTE_TRUNCATION_NOTICE}
+              </p>
+            )}
+            <div className="flex items-center justify-between gap-1.5">
+              <span
+                data-testid="task-edit-counter"
+                className={`text-[10px] ${
+                  editDraft.length >= LAWYER_TASK_LIMITS.instruction ? 'text-danger font-medium' : 'text-muted'
+                }`}
               >
-                Zapisz (⌘↵)
-              </button>
+                {instructionCharCounter(editDraft.length) ?? ''}
+              </span>
+              <div className="flex items-center justify-end gap-1.5">
+                <button
+                  type="button"
+                  onClick={closeEdit}
+                  className="px-2 py-1 text-[11px] font-medium action-secondary"
+                >
+                  Anuluj
+                </button>
+                <button
+                  type="button"
+                  data-testid="task-edit-save"
+                  disabled={isBusy || !editDraft.trim()}
+                  onClick={() => void submitEdit(task)}
+                  className="px-2 py-1 text-[11px] font-medium action-primary"
+                >
+                  Zapisz (⌘↵)
+                </button>
+              </div>
             </div>
           </div>
         ) : (
@@ -447,6 +503,7 @@ export function LawyerTasksSection({
               onClick={() => {
                 setEditingId(task.id);
                 setEditDraft(task.instruction);
+                setEditLimitNotice(false);
               }}
               className="inline-flex items-center gap-0.5 hover:text-ink transition-colors"
             >
@@ -595,7 +652,25 @@ export function LawyerTasksSection({
                 data-tw-task-ui="true"
                 value={draft}
                 maxLength={LAWYER_TASK_LIMITS.instruction}
-                onChange={(e) => setDraft(e.target.value)}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setDraft(value);
+                  if (value.length < LAWYER_TASK_LIMITS.instruction) setDraftLimitNotice(false);
+                }}
+                onPaste={(e) => {
+                  const pasted = e.clipboardData.getData('text');
+                  const el = e.currentTarget;
+                  if (
+                    pasteExceedsInstructionLimit(
+                      draft,
+                      el.selectionStart ?? draft.length,
+                      el.selectionEnd ?? draft.length,
+                      pasted,
+                    )
+                  ) {
+                    setDraftLimitNotice(true);
+                  }
+                }}
                 onKeyDown={(e) => {
                   if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
                     e.preventDefault();
@@ -604,11 +679,7 @@ export function LawyerTasksSection({
                   } else if (e.key === 'Escape') {
                     e.preventDefault();
                     e.stopPropagation();
-                    if (draft.trim().length > 80 && !window.confirm('Odrzucić wpisaną treść zadania dla Asystenta?')) {
-                      return;
-                    }
-                    setDraft('');
-                    onCancelComposer();
+                    cancelComposer();
                   }
                 }}
                 placeholder="Co ma zrobić Asystent? (możesz też podyktować)"
@@ -616,27 +687,35 @@ export function LawyerTasksSection({
                 className="w-full px-2 py-1.5 text-label text-ink bg-canvas border border-edge rounded-ui resize-y placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-focus"
               />
 
+              {draftLimitNotice && (
+                <p
+                  data-testid="task-composer-limit-notice"
+                  role="status"
+                  className="text-[11px] leading-4 text-danger"
+                >
+                  {LAWYER_TASK_PASTE_TRUNCATION_NOTICE}
+                </p>
+              )}
+
               <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <span className="text-[10px] text-muted">
-                  {draft.length > 1600
-                    ? `${draft.length}/${LAWYER_TASK_LIMITS.instruction} znaków`
-                    : hasListener && !autoSendTasks
+                <span
+                  data-testid="task-composer-counter"
+                  className={`text-[10px] ${
+                    draft.length >= LAWYER_TASK_LIMITS.instruction ? 'text-danger font-medium' : 'text-muted'
+                  }`}
+                >
+                  {instructionCharCounter(draft.length) ??
+                    (hasListener && !autoSendTasks
                       ? 'Enter = nowa linia · ⌘↵ = dodaj · ⌘⇧↵ = wyślij'
                       : hasListener && autoSendTasks
                         ? 'Enter = nowa linia · ⌘↵ = wyślij'
-                        : 'Enter = nowa linia · ⌘↵ = dodaj'}
+                        : 'Enter = nowa linia · ⌘↵ = dodaj')}
                 </span>
                 <div className="flex flex-wrap items-center justify-end gap-1.5">
                   <button
                     type="button"
                     data-testid="task-composer-cancel"
-                    onClick={() => {
-                      if (draft.trim().length > 80 && !window.confirm('Odrzucić wpisaną treść zadania dla Asystenta?')) {
-                        return;
-                      }
-                      setDraft('');
-                      onCancelComposer();
-                    }}
+                    onClick={cancelComposer}
                     className="px-2 py-1 text-[11px] font-medium action-secondary transition-colors"
                   >
                     Anuluj
