@@ -6,13 +6,13 @@ Zależności runtime dodane w rundzie R0 (podmiana silnika .docx na folio). Peł
 
 | Pakiet | Wersja | Licencja |
 | --- | --- | --- |
-| @stll/folio-core | 0.89.0 | Apache-2.0 |
-| @stll/folio-react | 0.42.8 | Apache-2.0 |
-| @stll/docx-core | 0.52.0 | Apache-2.0 |
+| @stll/folio-core | 0.100.0 | Apache-2.0 |
+| @stll/folio-react | 0.50.0 | Apache-2.0 |
+| @stll/docx-core | 0.59.1 | Apache-2.0 |
 | @stll/template-conditions | 0.7.0 | Apache-2.0 |
 | @stll/conditions | 0.4.1 | Apache-2.0 |
 | @stll/utf8-boundaries | 0.2.0 | Apache-2.0 |
-| @stll/folio-fonts | 0.1.0 | kod Apache-2.0; czcionki OFL-1.1 (niżej) |
+| @stll/folio-fonts | 0.3.1 | kod Apache-2.0; czcionki OFL-1.1 i Apache-2.0 (niżej) |
 
 Tekst licencji Apache-2.0: `node_modules/@stll/folio-core/LICENSE` oraz w Dodatku A poniżej (kopia słowo w słowo). Pliki `LICENSE` pakietów `folio-core`, `folio-react`, `docx-core`, `utf8-boundaries` i `folio-fonts` są identyczne (to standardowy tekst Apache-2.0 bez wpisanej linii praw autorskich). Paczki `@stll/conditions` i `@stll/template-conditions` nie zawierają pliku `LICENSE` ani `NOTICE`; ich licencja `Apache-2.0` wynika wyłącznie z pola `license` w `package.json` (nie ustalono lokalnie linii praw autorskich tych dwóch paczek).
 
@@ -48,33 +48,41 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-## Czcionki (@stll/folio-fonts, SIL Open Font License 1.1)
+## Czcionki (@stll/folio-fonts, SIL Open Font License 1.1 i Apache-2.0)
 
-Paczka redystrybuuje czcionki bez zmian. Pełny tekst OFL-1.1 każdej rodziny: `node_modules/@stll/folio-fonts/licenses/<katalog>.txt`; noty autorskie: `node_modules/@stll/folio-fonts/THIRD_PARTY_NOTICES.md`.
+Paczka redystrybuuje 12 rodzin czcionek bez zmian (10 rodzin tekstowych oraz 2 rodziny zastępcze dla brakujących symboli i znaków matematycznych): 11 rodzin na licencji **SIL OFL-1.1** oraz `Caladea` na licencji **Apache-2.0**. Pełny tekst licencji każdej rodziny: `node_modules/@stll/folio-fonts/licenses/<katalog>.txt` (oraz kopia `fonts/<katalog>/LICENSE`); noty autorskie: `node_modules/@stll/folio-fonts/THIRD_PARTY_NOTICES.md`.
 
 | Family | Directory | Source | Licence | Stands in for |
 | --- | --- | --- | --- | --- |
+| Amiri | `fonts/amiri` | https://github.com/aliftype/amiri | OFL-1.1 | Arabic script in every family without an Arabic face of its own |
 | Arimo | `fonts/arimo` | https://github.com/googlefonts/arimo | OFL-1.1 | Arial, and the generic sans-serif |
-| Caladea | `fonts/caladea` | https://github.com/huertatipografica/Caladea | OFL-1.1 | Cambria |
+| Caladea | `fonts/caladea` | https://commondatastorage.googleapis.com/chromeos-localmirror/distfiles/crosextrafonts-20130214.tar.gz | Apache-2.0 | Cambria |
 | Carlito | `fonts/carlito` | https://github.com/googlefonts/carlito | OFL-1.1 | Calibri |
 | Cousine | `fonts/cousine` | https://github.com/googlefonts/cousine | OFL-1.1 | Courier New, and the generic monospace |
 | Lato | `fonts/lato` | https://www.latofonts.com | OFL-1.1 | Aptos and Aptos Display |
-| Noto Sans Arabic | `fonts/noto-sans-arabic` | https://github.com/notofonts/arabic | OFL-1.1 | Dubai, and Arabic script in every other family |
+| Montserrat | `fonts/montserrat` | https://github.com/JulietaUla/Montserrat | OFL-1.1 | Montserrat and Verdana |
+| Noto Sans Arabic | `fonts/noto-sans-arabic` | https://github.com/notofonts/arabic | OFL-1.1 | Dubai |
 | Source Sans 3 | `fonts/source-sans-3` | https://github.com/adobe-fonts/source-sans | OFL-1.1 | Segoe UI |
 | Tinos | `fonts/tinos` | https://github.com/googlefonts/tinos | OFL-1.1 | Times New Roman, and the generic serif |
+| Noto Sans Symbols 2 | `fonts/noto-sans-symbols-2` | https://github.com/notofonts/symbols | OFL-1.1 | no authored family; every family falls back to it for the symbols its own subsets lack |
+| Noto Sans Math | `fonts/noto-sans-math` | https://github.com/notofonts/math | OFL-1.1 | no authored family; every family falls back to it for the symbols its own subsets lack |
 
-### Noty praw autorskich 8 rodzin (z `node_modules/@stll/folio-fonts/THIRD_PARTY_NOTICES.md`, sekcja Attribution; jedna nota na rodzinę)
+### Noty praw autorskich 12 rodzin (z `node_modules/@stll/folio-fonts/THIRD_PARTY_NOTICES.md`, sekcja Attribution; jedna nota na rodzinę)
 
-Każda rodzina ma też zapis w `licenses/<katalog>.txt`; dla rodzin z wieloma plikami `.ttf` ta sama nota jest powtórzona w paczce przy każdym pliku (poniżej podano notę raz, a w przypadku Lato wszystkie warianty mają identyczną treść). Pełny tekst OFL-1.1 jest w Dodatku B.
+Każda rodzina ma też zapis w `licenses/<katalog>.txt`; dla rodzin z wieloma plikami `.ttf` ta sama nota jest powtórzona w paczce przy każdym pliku (poniżej podano notę raz, a w przypadku Lato wszystkie warianty mają identyczną treść). Pełny tekst Apache-2.0 (`Caladea`) jest w Dodatku A, a pełny tekst OFL-1.1 (pozostałe 11 rodzin) w Dodatku B.
 
-- **Arimo** (z `@fontsource/arimo` 5.3.0): Copyright 2020 The Arimo Project Authors (https://github.com/googlefonts/arimo)
-- **Caladea** (z `@fontsource/caladea` 5.3.0): Copyright 2012 The Caladea Project Authors (https://github.com/huertatipografica/Caladea)
-- **Carlito** (z `@fontsource/carlito` 5.3.0): Copyright 2013 The Carlito Project Authors (https://github.com/googlefonts/carlito)
-- **Cousine** (z `@fontsource/cousine` 5.3.0): Copyright 2026 The Cousine Project Authors (https://github.com/googlefonts/cousine)
-- **Lato** (z `@fontsource/lato` 5.3.0): Copyright (c) 2010-2011 by tyPoland Lukasz Dziedzic (team@latofonts.com) with Reserved Font Name "Lato". Licensed under the SIL Open Font License, Version 1.1.
-- **Noto Sans Arabic** (z `@fontsource/noto-sans-arabic` 5.3.0): Copyright 2022 The Noto Project Authors (https://github.com/notofonts/arabic)
-- **Source Sans 3** (z `@fontsource/source-sans-3` 5.3.1): Google Inc.
-- **Tinos** (z `@fontsource/tinos` 5.3.0): Copyright 2026 The Tinos Project Authors (https://github.com/googlefonts/tinos)
+- **Amiri** (z `@fontsource/amiri` 5.3.1): Copyright 2010-2022 The Amiri Project Authors (https://github.com/aliftype/amiri)
+- **Arimo** (z `@fontsource/arimo` 5.3.1): Copyright 2020 The Arimo Project Authors (https://github.com/googlefonts/arimo)
+- **Caladea** (z `crosextrafonts-20130214` 1.002, Apache-2.0): Copyright (c) 2012 Huerta Tipografia. Caladea 1.002 (crosextrafonts-20130214), Apache-2.0.
+- **Carlito** (z `@fontsource/carlito` 5.3.1): Copyright 2013 The Carlito Project Authors (https://github.com/googlefonts/carlito)
+- **Cousine** (z `@fontsource/cousine` 5.3.1): Copyright 2026 The Cousine Project Authors (https://github.com/googlefonts/cousine)
+- **Lato** (z `@fontsource/lato` 5.3.1): Copyright (c) 2010-2011 by tyPoland Lukasz Dziedzic (team@latofonts.com) with Reserved Font Name "Lato". Licensed under the SIL Open Font License, Version 1.1.
+- **Montserrat** (z `@fontsource/montserrat` 5.3.1): Copyright 2011 The Montserrat Project Authors (https://github.com/JulietaUla/Montserrat)
+- **Noto Sans Arabic** (z `@fontsource/noto-sans-arabic` 5.3.1): Copyright 2022 The Noto Project Authors (https://github.com/notofonts/arabic)
+- **Source Sans 3** (z `@fontsource/source-sans-3` 5.3.2): Google Inc.
+- **Tinos** (z `@fontsource/tinos` 5.3.1): Copyright 2026 The Tinos Project Authors (https://github.com/googlefonts/tinos)
+- **Noto Sans Symbols 2** (z `@fontsource/noto-sans-symbols-2` 5.3.1): Copyright 2022 The Noto Project Authors (https://github.com/notofonts/symbols)
+- **Noto Sans Math** (z `@fontsource/noto-sans-math` 5.3.1): Copyright 2022 Google LLC. All Rights Reserved.
 
 Uwaga: nota Source Sans 3 w paczce brzmi tylko „Google Inc.”; pełnej linii praw autorskich Adobe nie ma w plikach dostępnych lokalnie, więc jej tu nie dopisano.
 
@@ -289,7 +297,7 @@ Teksty poniżej skopiowano słowo w słowo z plików obecnych w `node_modules/` 
 
 ## Dodatek A. Apache License, Version 2.0
 
-Źródło: `node_modules/@stll/folio-core/LICENSE` (identyczny z `LICENSE` pakietów `folio-react`, `docx-core`, `utf8-boundaries`, `folio-fonts`). Dotyczy pakietów `@stll/*`, `temporal-spec` (jego plik `LICENSE` ma własny krótki nagłówek z linią Copyright 2026 Adam Shaw), `dompurify` (wybrana Apache-2.0) i fikstury Apache POI. Standardowy dodatek „APPENDIX: How to apply the Apache License to your work” na końcu to część oryginalnego tekstu.
+Źródło: `node_modules/@stll/folio-core/LICENSE` (identyczny z `LICENSE` pakietów `folio-react`, `docx-core`, `utf8-boundaries`, `folio-fonts`). Dotyczy pakietów `@stll/*`, czcionki `Caladea` (`node_modules/@stll/folio-fonts/licenses/caladea.txt`, `crosextrafonts-20130214` 1.002), `temporal-spec` (jego plik `LICENSE` ma własny krótki nagłówek z linią Copyright 2026 Adam Shaw), `dompurify` (wybrana Apache-2.0) i fikstury Apache POI. Standardowy dodatek „APPENDIX: How to apply the Apache License to your work” na końcu to część oryginalnego tekstu.
 
 ```text
 
@@ -498,7 +506,7 @@ Teksty poniżej skopiowano słowo w słowo z plików obecnych w `node_modules/` 
 
 ## Dodatek B. SIL Open Font License, Version 1.1
 
-Źródło: `public/fonts/OFL.txt` w tym repozytorium (nagłówek z notami praw autorskich Rubik i IBM Plex Mono oraz pełny tekst licencji). Ten sam tekst licencji (po nagłówku) jest w `node_modules/@fontsource/source-serif-4/LICENSE` i w `node_modules/@stll/folio-fonts/licenses/*.txt` (tam każdy plik ma własną notę praw autorskich danej rodziny, patrz sekcja „Czcionki (@stll/folio-fonts)”).
+Źródło: `public/fonts/OFL.txt` w tym repozytorium (nagłówek z notami praw autorskich Rubik i IBM Plex Mono oraz pełny tekst licencji). Ten sam tekst licencji (po nagłówku) jest w `node_modules/@fontsource/source-serif-4/LICENSE` i w 11 plikach OFL-1.1 w `node_modules/@stll/folio-fonts/licenses/*.txt` (wszystkie poza `caladea.txt`, która jest na Apache-2.0; każdy plik ma własną notę praw autorskich danej rodziny, patrz sekcja „Czcionki (@stll/folio-fonts, SIL Open Font License 1.1 i Apache-2.0)”).
 
 ```text
 Rubik: Copyright 2015 The Rubik Project Authors (https://github.com/googlefonts/rubik)
