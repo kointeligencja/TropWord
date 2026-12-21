@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
+import { FOLIO_FONT_FAMILIES } from '@stll/folio-fonts';
+import { resolveBundledReplacement } from './pdf-fonts';
 import JSZip from 'jszip';
 import {
   buildFontWarning,
@@ -10,6 +12,18 @@ import {
 } from './export-pdf';
 import { extractPdfPages } from './pdf-text-extract';
 import { buildTc11SyntheticDocx } from '../../tests/helpers/tc11-fixture';
+
+test('PDF text families follow the installed catalogue without promoting glyph fallbacks', () => {
+  const fonts = new Map();
+  for (const { family, role } of FOLIO_FONT_FAMILIES) {
+    const result = resolveBundledReplacement(family, fonts);
+    assert.equal(result.covered, role === 'text', family);
+    if (result.covered) assert.equal(result.substitutedWith, family);
+  }
+  const verdana = resolveBundledReplacement('Verdana', fonts);
+  assert.equal(verdana.covered, false);
+  assert.equal(verdana.substitutedWith, 'Montserrat');
+});
 
 const FIXED_TIMESTAMP = '2026-12-08T12:00:00Z';
 const WORD_FIXTURES = path.resolve(process.cwd(), 'tests/fixtures/word');
@@ -242,8 +256,7 @@ test('R-PDF-F-3 detects missing fonts from runs, style basedOn chains, theme1.xm
   assert.match(warning, /podział stron i układ podpisów/);
 });
 
-test('R-PDF-F-4 combined glyph + font warnings produce export_warnings and standard PDF fixtures have zero false-positive missingFonts', async () => {
-  // 1. Standard fixtures must produce zero false-positive missingFonts
+test('R-PDF-F-4 standard PDF fixtures have zero false-positive missingFonts', async () => {
   for (const [dir, file] of [
     [EDYTOR_FIXTURES, 'umowa-lo.docx'],
     [WORD_FIXTURES, 'wzor-umowy-liceum.docx'],
@@ -254,12 +267,13 @@ test('R-PDF-F-4 combined glyph + font warnings produce export_warnings and stand
     const missing = await detectMissingPdfFonts(bytes);
     assert.deepEqual(missing, [], `${file} must have zero false-positive missingFonts`);
   }
+});
 
-  // 2. Combined missing font + unencodable glyph (∑) returns code: 'export_warnings' with both warnings
+test('R-PDF-F-4 combined glyph + font warnings produce export_warnings', async () => {
   const tc11 = await buildTc11SyntheticDocx({ includeNestedIfPage: false });
   const zip = await JSZip.loadAsync(tc11);
   const docXml = await zip.file('word/document.xml')!.async('string');
-  zip.file('word/document.xml', docXml.replace('UMOWA SYNTETYCZNA TC-11', 'UMOWA ∑ SYNTETYCZNA TC-11'));
+  zip.file('word/document.xml', docXml.replace('UMOWA SYNTETYCZNA TC-11', 'UMOWA ა SYNTETYCZNA TC-11'));
   const combinedDocx = new Uint8Array(await zip.generateAsync({ type: 'nodebuffer' }));
 
   const combined = await exportCleanDocxToPdf(combinedDocx, { timestamp: FIXED_TIMESTAMP });
@@ -267,7 +281,7 @@ test('R-PDF-F-4 combined glyph + font warnings produce export_warnings and stand
   assert.equal(combined.code, 'export_warnings');
   assert.equal(combined.requiresGlyphConfirmation, true);
   assert.equal(combined.requiresFontConfirmation, true);
-  assert.ok(combined.glyphWarning?.includes('U+2211'));
+  assert.ok(combined.glyphWarning?.includes('U+10D0'));
   assert.ok(combined.fontWarning?.includes('KancelariaCustomSans'));
   assert.equal(combined.warnings?.length, 2);
 

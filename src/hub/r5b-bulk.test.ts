@@ -74,14 +74,13 @@ for (const action of ['reject', 'accept'] as const) {
 
 test('[folio] R5b-B when folio throws while resolving the set together, the step returns and the changes are decided one by one', async (t) => {
   const { hub, docId } = await open(t);
-  const proto = FolioDocxReviewer.prototype as unknown as { resolveOnSession(prepared: unknown): unknown };
-  const resolveOnSession = proto.resolveOnSession;
-  assert.equal(typeof resolveOnSession, 'function', 'folio-core still has the internal this test breaks');
+  const proto = FolioDocxReviewer.prototype;
+  const resolveChanges = proto.resolveChanges;
   let thrown = 0;
-  proto.resolveOnSession = function (this: unknown, prepared: unknown) {
-    // The first call (the set together) resolves, then fails: the reviewer is left changed, and the step must not
-    // build on it. folio's public rejectChange uses the same internal; later calls work.
-    const result = resolveOnSession.call(this, prepared);
+  proto.resolveChanges = function (...args) {
+    // Fail after a successful batch to exercise rollback of an already changed reviewer.
+    const result = resolveChanges.apply(this, args);
+    if (result.status !== 'resolved') return result;
     if (thrown > 0) return result;
     thrown += 1;
     throw new Error('próba: przerwane rozstrzyganie');
@@ -90,7 +89,7 @@ test('[folio] R5b-B when folio throws while resolving the set together, the step
   try {
     result = await hub.rejectAllChanges(docId, 'Asystent');
   } finally {
-    proto.resolveOnSession = resolveOnSession;
+    proto.resolveChanges = resolveChanges;
   }
   assert.equal(thrown, 1);
   assert.equal(result.rejectedCount, 3, result.decisionMessage);
@@ -118,27 +117,23 @@ test('[folio] R5b when the one bulk step is refused, the changes are decided one
 });
 
 for (const action of ['reject', 'accept'] as const) {
-  // Canary: resolveTogether in folio-engine-session.ts reaches into undocumented @stll/folio-core internals and
-  // silently falls back to one-by-one public calls when they are missing. A folio upgrade that removes or renames them
-  // would only make bulk decisions slower, so this test fails loudly instead.
-  test(`[folio] R5b canary: a bulk ${action} takes the batch path through folio internals (engine.session.prepareResolve + resolveOnSession)`, async (t) => {
+  test(`[folio] R5b canary: a bulk ${action} resolves all three changes through one public decision`, async (t) => {
     const { hub, docId } = await open(t);
-    const proto = FolioDocxReviewer.prototype as unknown as { resolveOnSession(this: { engine?: { session?: { prepareResolve?: unknown } } }, prepared: unknown): unknown };
-    const resolveOnSession = proto.resolveOnSession;
-    assert.equal(typeof resolveOnSession, 'function', 'folio-core no longer has FolioDocxReviewer.resolveOnSession: resolveTogether would silently fall back to one-by-one decisions');
-    // folio's own public acceptChange / rejectChange also end in resolveOnSession, once per change: one call = batch path.
-    const seen: Array<{ prepareResolve: string }> = [];
-    proto.resolveOnSession = function (this, prepared) {
-      seen.push({ prepareResolve: typeof this.engine?.session?.prepareResolve });
-      return resolveOnSession.call(this, prepared);
+    const proto = FolioDocxReviewer.prototype;
+    const resolveChanges = proto.resolveChanges;
+    const seen: Array<{ decision: string; status: string; pending: number }> = [];
+    proto.resolveChanges = function (...args) {
+      const result = resolveChanges.apply(this, args);
+      const pending = this.getChanges().filter((change) => change.author === 'Asystent').length;
+      seen.push({ decision: args[1], status: result.status, pending });
+      return result;
     };
     try {
       const outcome = action === 'reject' ? await hub.rejectAllChanges(docId, 'Asystent') : await hub.acceptAllChanges(docId, 'Asystent');
       assert.equal('rejectedCount' in outcome ? outcome.rejectedCount : outcome.acceptedCount, 3, outcome.decisionMessage);
     } finally {
-      proto.resolveOnSession = resolveOnSession;
+      proto.resolveChanges = resolveChanges;
     }
-    assert.equal(seen.length, 1, 'the three changes are resolved in one folio session commit, not one resolveOnSession per change');
-    assert.equal(seen[0]!.prepareResolve, 'function', 'folio-core no longer exposes engine.session.prepareResolve');
+    assert.deepEqual(seen, [{ decision: action, status: 'resolved', pending: 0 }]);
   });
 }

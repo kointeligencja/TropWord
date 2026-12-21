@@ -435,7 +435,7 @@ export interface DocumentSnapshot {
    */
   confirmedAuthorAliases?: string[];
   /**
-   * R-PDF-F (additive): fonts actually used in the document that are not among the 8 bundled `@stll/folio-fonts`
+   * R-PDF-F (additive): fonts actually used in the document that are not among the bundled `@stll/folio-fonts`
    * families (or their metric-compatible equivalents), with `w:altName` and the bundled replacement family.
    * Present when non-empty so both the export modal and MCP agents can warn the lawyer before PDF export.
    */

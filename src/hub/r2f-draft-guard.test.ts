@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import JSZip from 'jszip';
 import { call, inspect, openCase } from '../../tests/acceptance/helpers';
 import { a1WithForeignComment } from '../../tests/acceptance/commented-a1';
+import { indexXmlElements, type XmlElementSpan } from '../core/xml-spans';
 import type { EngineSession } from '../core/engine-session';
 
 const foreign = 'nie zastosowano: ta operacja zmieniłaby zmianę lub komentarz innego autora (Recenzent Testowy) w miejscu p_002.';
@@ -22,10 +23,18 @@ test('R2f folio (item 2): draft mode, markers left at their old offsets after an
     const zip = await JSZip.loadAsync(await serialize());
     const xml = await zip.file('word/document.xml')!.async('string');
     // Correct after "Żetony" → "ŻetonyX": the comment covers "czekają w" (offsets 8–17). The mutant keeps 7–16.
-    const next = xml.replace(
-      '<w:r><w:rPr/><w:t xml:space="preserve"> </w:t></w:r><w:commentRangeStart w:id="0"/><w:r><w:rPr/><w:t>czekają w</w:t></w:r><w:commentRangeEnd w:id="0"/><w:r><w:rPr><w:rStyle w:val="CommentReference"/></w:rPr><w:commentReference w:id="0"/></w:r>',
-      '<w:commentRangeStart w:id="0"/><w:r><w:rPr/><w:t xml:space="preserve"> </w:t></w:r><w:r><w:rPr/><w:t xml:space="preserve">czekają </w:t></w:r><w:commentRangeEnd w:id="0"/><w:r><w:rPr><w:rStyle w:val="CommentReference"/></w:rPr><w:commentReference w:id="0"/></w:r><w:r><w:rPr/><w:t>w</w:t></w:r>',
-    );
+    const nodes = (spans: XmlElementSpan[]): XmlElementSpan[] => spans.flatMap((el) => [el, ...nodes(el.children)]);
+    const paragraph = nodes(indexXmlElements(xml)).find((p) => p.name === 'w:p' && xml.slice(p.start, p.end).includes('czekają w'));
+    assert.ok(paragraph);
+    const start = paragraph.children.findIndex((e) => e.name === 'w:commentRangeStart');
+    const [space, marker, run, end, reference] = paragraph.children.slice(start - 1, start + 4);
+    const raw = (el: XmlElementSpan) => xml.slice(el.start, el.end);
+    assert.deepEqual([space.name, marker.name, run.name, end.name, reference.name], ['w:r', 'w:commentRangeStart', 'w:r', 'w:commentRangeEnd', 'w:r']);
+    assert.match(raw(space), /> <\/w:t>/);
+    assert.match(raw(reference), /<w:commentReference\b/);
+    const next = xml.slice(0, space.start) + raw(marker) + raw(space)
+      + '<w:r><w:t xml:space="preserve">czekają </w:t></w:r>' + raw(end) + raw(reference)
+      + '<w:r><w:t>w</w:t></w:r>' + xml.slice(reference.end);
     mutated ||= next !== xml;
     zip.file('word/document.xml', next);
     return zip.generateAsync({ type: 'uint8array' });

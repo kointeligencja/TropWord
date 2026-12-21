@@ -36,7 +36,7 @@ export interface ExportInfo {
   assistantComments: number;
   /** R4g B4: the hidden text of the package; its sentence is in the three lists above. */
   hiddenText?: NonNullable<DocumentSnapshot['hiddenText']>;
-  /** R-PDF-F (additive): fonts used in the document that are not among the 8 bundled @stll/folio-fonts families. */
+  /** R-PDF-F (additive): fonts used in the document that are not among the bundled @stll/folio-fonts families. */
   missingFonts?: PdfMissingFont[];
 }
 

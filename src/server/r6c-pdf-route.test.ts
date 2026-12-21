@@ -1,3 +1,4 @@
+import { combinedWarningFixture } from '../../tests/helpers/pdf-warning-fixture';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
@@ -128,7 +129,7 @@ test('R6c-S1 POST /api/export-pdf and PDF download enforce the same auth/CSRF ru
 });
 
 test('R6c-S2 POST /api/export-pdf HTTP status codes: warnings (409) -> confirm (200) -> collision (409) -> overwrite (200) -> old link 410', async (t: TestContext) => {
-  const arimr = await readWordFixture('formularz-ofertowy-arimr.docx');
+  const arimr = await combinedWarningFixture();
   const { origin } = await startPdfServer(t, { 'arimr.docx': arimr });
   const docId = await openDoc(origin, 'arimr.docx');
 

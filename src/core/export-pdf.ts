@@ -107,6 +107,7 @@ export type ParagraphAtom =
       fieldName?: string;
       /** Normalized cached field result extracted from OOXML (empty string when absent/empty). */
       cachedText?: string;
+      liveClockText?: string;
     }
   | { kind: 'noteRef' };
 
@@ -631,6 +632,8 @@ function parseReferencedNoteIds(docXml: string): { footnoteIds: string[]; endnot
   return { footnoteIds, endnoteIds };
 }
 
+// Pin Folio's existing headless defaults for both rendering and verification.
+const PDF_FIELD_CLOCK = { locale: 'en-US', timeZone: 'UTC' } as const;
 const LIVE_EVALUATED_DYNAMIC_FIELDS = new Set(['PAGE', 'NUMPAGES']);
 
 interface FieldFrame {
@@ -660,6 +663,7 @@ function extractParagraphsFromXml(
   partName: string,
   numberedStyleIds: ReadonlySet<string>,
   options: {
+    clock?: Readonly<Record<"DATE" | "TIME", string>>;
     allowedNoteIdsOrder?: readonly string[];
     hfType?: 'default' | 'first' | 'even';
     hfTypes?: ReadonlyArray<'default' | 'first' | 'even'>;
@@ -707,11 +711,14 @@ function extractParagraphsFromXml(
       hasNonNumericSwitch?: boolean;
       alwaysRendered?: boolean;
       fieldName?: string;
+      instruction?: string;
     },
   ): Extract<ParagraphAtom, { kind: 'dynamic' }> | undefined => {
     flushTextAtom(acc);
     if (kind === 'dynamic') {
       const prev = acc.atoms.at(-1);
+      const instruction = dynInfo?.instruction?.trim().toUpperCase();
+      const clockText = instruction === 'DATE' || instruction === 'TIME' ? options.clock?.[instruction] : undefined;
       let ref: Extract<ParagraphAtom, { kind: 'dynamic' }>;
       if (!prev || prev.kind !== 'dynamic') {
         ref = {
@@ -721,10 +728,13 @@ function extractParagraphsFromXml(
           ...(dynInfo?.hasNonNumericSwitch ? { hasNonNumericSwitch: true } : {}),
           ...(dynInfo?.alwaysRendered ? { alwaysRendered: true } : {}),
           ...(dynInfo?.fieldName ? { fieldName: dynInfo.fieldName } : {}),
+          ...(clockText ? { liveClockText: clockText } : {}),
         };
         acc.atoms.push(ref);
       } else {
         ref = prev;
+        // Adjacent fields share one atom. Only accept a live value covering every field.
+        prev.liveClockText = prev.liveClockText && clockText ? prev.liveClockText + clockText : undefined;
         if (!dynInfo?.numeric) prev.numeric = false;
         if (dynInfo?.allowLowerRoman) prev.allowLowerRoman = true;
         if (dynInfo?.hasNonNumericSwitch) prev.hasNonNumericSwitch = true;
@@ -849,6 +859,7 @@ function extractParagraphsFromXml(
       const fieldName = dynamic ? extractDynamicFieldName(instr) : undefined;
       const atomRef = dynamic
         ? pushMarker(curPara, 'dynamic', {
+            instruction: instr,
             numeric: isNumericDynamicFieldInstruction(instr),
             allowLowerRoman: hasLowerRomanSwitch(instr),
             hasNonNumericSwitch: hasNonNumericSwitch(instr),
@@ -893,6 +904,7 @@ function extractParagraphsFromXml(
           if (top.dynamic) {
             const fieldName = extractDynamicFieldName(top.instr);
             top.atomRef = pushMarker(curPara, 'dynamic', {
+              instruction: top.instr,
               numeric: isNumericDynamicFieldInstruction(top.instr),
               allowLowerRoman: hasLowerRomanSwitch(top.instr),
               hasNonNumericSwitch: hasNonNumericSwitch(top.instr),
@@ -1071,7 +1083,14 @@ function extractParagraphsFromXml(
   return results;
 }
 
-export async function extractDocxStories(docxBytes: Uint8Array): Promise<DocxStories> {
+export async function extractDocxStories(docxBytes: Uint8Array, timestamp?: string): Promise<DocxStories> {
+  // Folio evaluates unformatted DATE and TIME at the export instant, independently
+  // of the host locale. Keep cached results as a second exact possibility.
+  const instant = timestamp ? new Date(timestamp) : undefined;
+  const clock = instant && Number.isFinite(instant.getTime()) ? {
+    DATE: normalizeForPdfMatch(instant.toLocaleDateString(PDF_FIELD_CLOCK.locale, PDF_FIELD_CLOCK)),
+    TIME: normalizeForPdfMatch(instant.toLocaleTimeString(PDF_FIELD_CLOCK.locale, PDF_FIELD_CLOCK)),
+  } : undefined;
   const zip = await JSZip.loadAsync(docxBytes);
   const docFile = zip.file('word/document.xml');
   if (!docFile) {
@@ -1105,13 +1124,14 @@ export async function extractDocxStories(docxBytes: Uint8Array): Promise<DocxSto
     parseActiveHeaderFooterParts(docXml, relsMap, hasEvenAndOddHeaders);
   const { footnoteIds, endnoteIds } = parseReferencedNoteIds(docXml);
 
-  const body = extractParagraphsFromXml(docXml, 'body', 'word/document.xml', numberedStyleIds);
+  const body = extractParagraphsFromXml(docXml, 'body', 'word/document.xml', numberedStyleIds, { clock });
   const tableHeaders = body.filter((p) => p.inTableHeader);
 
   const fnFile = zip.file('word/footnotes.xml');
   const footnotes =
     fnFile && footnoteIds.length > 0
       ? extractParagraphsFromXml(await fnFile.async('string'), 'footnote', 'word/footnotes.xml', numberedStyleIds, {
+          clock,
           allowedNoteIdsOrder: footnoteIds,
         })
       : [];
@@ -1120,6 +1140,7 @@ export async function extractDocxStories(docxBytes: Uint8Array): Promise<DocxSto
   const endnotes =
     enFile && endnoteIds.length > 0
       ? extractParagraphsFromXml(await enFile.async('string'), 'endnote', 'word/endnotes.xml', numberedStyleIds, {
+          clock,
           allowedNoteIdsOrder: endnoteIds,
         })
       : [];
@@ -1130,6 +1151,7 @@ export async function extractDocxStories(docxBytes: Uint8Array): Promise<DocxSto
     if (!f) continue;
     headers.push(
       ...extractParagraphsFromXml(await f.async('string'), 'header', ref.part, numberedStyleIds, {
+        clock,
         hfType: ref.types[0],
         hfTypes: ref.types,
       }),
@@ -1142,6 +1164,7 @@ export async function extractDocxStories(docxBytes: Uint8Array): Promise<DocxSto
     if (!f) continue;
     footers.push(
       ...extractParagraphsFromXml(await f.async('string'), 'footer', ref.part, numberedStyleIds, {
+        clock,
         hfType: ref.types[0],
         hfTypes: ref.types,
       }),
@@ -1359,6 +1382,12 @@ function compileParagraphMatcher(
           if (atom.cachedText && atom.cachedText.length > 40) {
             // R6c-E (Blocker 2 / F7): long wrapping cached field results can span multiple visual lines.
             singleSegmentOnly = false;
+            if (atom.liveClockText) {
+              bodyPattern += `(?:${escapeRegExp(atom.liveClockText)}|${escapeRegExp(atom.cachedText)})`;
+              minLen += Math.min(atom.liveClockText.length, atom.cachedText.length);
+              maxLen += Math.max(atom.liveClockText.length, atom.cachedText.length);
+              continue;
+            }
             const dynMin = Math.max(1, Math.floor(atom.cachedText.length * 0.65));
             const dynMax = Math.max(80, Math.ceil(atom.cachedText.length * 1.5));
             bodyPattern += `[\\s\\S]{${dynMin},${dynMax}}`;
@@ -2842,7 +2871,7 @@ export async function verifyPdfExport(
   cleanDocxBytes: Uint8Array,
   pdfBytes: Uint8Array,
   diagnostics: PdfEngineDiagnostics,
-  options: Pick<ExportPdfCoreOptions, 'confirmWarningsFingerprint'> = {},
+  options: ExportPdfCoreOptions = {},
 ): Promise<PdfCoreResult> {
   if (
     pdfBytes.byteLength < 5 ||
@@ -2870,7 +2899,7 @@ export async function verifyPdfExport(
     };
   }
 
-  const stories = await extractDocxStories(cleanDocxBytes);
+  const stories = await extractDocxStories(cleanDocxBytes, options.timestamp);
   const unencodableSet = new Set(diagnostics.unencodable.map((u) => u.codePoint));
 
   // Guard 1 (line-aligned consuming matching) + Guard 3 (overlap on Guard-1-classified lines)
@@ -2893,7 +2922,7 @@ export async function verifyPdfExport(
   // Guard 2: Unencodable / unsupported glyphs (with Polish construct descriptions and unencodable-only paragraph names)
   const glyph = buildGlyphWarning(diagnostics, unencodableOnlyQuotes);
 
-  // Guard 4 (R-PDF-F): Fonts outside the 8 bundled @stll/folio-fonts families (resolved through w:altName)
+  // Guard 4 (R-PDF-F): Fonts outside the bundled @stll/folio-fonts families (resolved through w:altName)
   const missingFonts = await detectMissingPdfFonts(cleanDocxBytes);
   const fontWarning = buildFontWarning(missingFonts);
 
@@ -3030,6 +3059,7 @@ export async function exportCleanDocxToPdf(
     const timestamp = options.timestamp ?? new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
     const result = await runtime.exportDocxToPdf(cleanDocxBytes, {
       fonts: createDocumentFontSource(runtime.fontSource, fontTable),
+      ...PDF_FIELD_CLOCK,
       timestamp,
     });
     if (result.isErr()) {
@@ -3048,7 +3078,7 @@ export async function exportCleanDocxToPdf(
         unencodable: v.unencodable,
         unsupported: v.unsupported,
       },
-      options,
+      { ...options, timestamp },
     );
   } catch {
     return {

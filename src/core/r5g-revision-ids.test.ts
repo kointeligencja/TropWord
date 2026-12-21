@@ -42,3 +42,22 @@ test('R5b-G: the unambiguous case keeps the w:id and reports the new text (F2)',
   assert.equal(map?.get(7), 2);
   assert.deepEqual(shortened, [{ id: 2, type: 'insertion', before: 'nowa stara treść', after: 'nowa treść' }]);
 });
+
+test('fresh edits keep exact ids in different orders, even when text and author coincide', () => {
+  const before = [ins(2, 'same', 'P1'), ins(4, 'same', 'P1')];
+  const used = new Set([2, 4, 7]);
+  const fresh = ins(9, 'same', 'P1');
+  assert.equal(stableRevisionIds(before, [fresh, ...before.slice().reverse()], used), null);
+  assert.equal(stableRevisionIds(before, [before[1]], used, { decided: new Set([2]), sameParagraphs: true }), null);
+  assert.equal(stableRevisionIds(before, [fresh, before[1]], used)?.get(9), 2);
+});
+
+test('a reused historical id and swapped signatures still require reconciliation', () => {
+  const before = [ins(2, 'left', 'P1'), ins(4, 'right', 'P1')];
+  const used = new Set([2, 4, 7]);
+  const reused = stableRevisionIds(before, [...before, ins(7, 'extra', 'P1')], used);
+  assert.equal(reused?.get(7), 8);
+  const swapped = stableRevisionIds(before, [ins(2, 'right', 'P1'), ins(4, 'left', 'P1')], used);
+  assert.equal(swapped?.get(2), 4);
+  assert.equal(swapped?.get(4), 2);
+});

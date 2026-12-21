@@ -256,13 +256,6 @@ export function pairByParaId(documentXml: string, blocks: readonly FolioBlock[])
 
 const refusal = (reason: string): ApplyResult => ({ status: 'rejected', reason });
 
-/** The parts of folio 0.89's reviewer that resolve several revisions in one session commit (not public API). */
-interface ReviewerResolveInternals {
-  engine?: { session?: { prepareResolve?: (state: unknown, options: { revisionIds: number[]; resolution: 'accept' | 'reject'; before: unknown[] }) => { isErr(): boolean } } };
-  state?: unknown;
-  resolveOnSession?: (prepared: unknown) => { resolved: boolean };
-}
-
 const RESOLVE_TOGETHER = new Set([
   'insertion',
   'deletion',
@@ -460,35 +453,21 @@ export const FOLIO_STORY_RESOLUTION_MESSAGE =
 const STORY_PART_CHANGE_ID = /^part:(word\/(?:header[^/]*|footer[^/]*|footnotes|endnotes)\.xml):/i;
 
 /**
- * R5b: resolves eligible main-body revisions (text insertions/deletions, paragraph marks, formatting and paragraph
- * property changes) in ONE folio session commit, the way folio's own acceptChange and rejectChange resolve one
- * (`prepareResolve` takes a list of revision ids; the public methods pass one). Every `acceptChange` / `rejectChange`
- * is a pass over the whole document, so 200 of them cost 200 passes. Non-batchable types (such as section or table
- * structural changes) are left to the caller's remaining-ids loop in the same commit; anything folio leaves pending,
- * or a reviewer without these internals, is handled there too. The caller's post-condition checks the result from the
- * saved bytes either way.
+ * Decide the ordinary body changes in one commit. Keep the saved XML checks
+ * independent of the reviewer's in-memory receipt.
  */
-function resolveTogether(reviewer: FolioDocxReviewer, ids: readonly number[], action: 'accept' | 'reject'): boolean | string {
-  const inner = reviewer as unknown as ReviewerResolveInternals;
-  const session = inner.engine?.session;
-  if (typeof session?.prepareResolve !== 'function' || typeof inner.resolveOnSession !== 'function') return false;
-  const kinds = new Map(reviewer.getChanges().map((change) => [change.id, String(change.type)]));
+function resolveTogether(reviewer: FolioDocxReviewer, ids: readonly number[], action: 'accept' | 'reject'): ReadonlyMap<number, number | null> | undefined | string {
+  const kinds = new Map(reviewer.getChanges().map((change) => [change.id, change.type]));
   const batchIds = ids.filter((id) => RESOLVE_TOGETHER.has(kinds.get(id) ?? ''));
-  if (batchIds.length < 2) return false;
-  let prepared: { isErr(): boolean };
+  if (batchIds.length < 2) return undefined;
   try {
-    prepared = session.prepareResolve.call(session, inner.state, { revisionIds: batchIds, resolution: action, before: [] });
+    const decision = reviewer.resolveChanges(batchIds, action, 'keep-point');
+    if (decision.status === 'refused') {
+      if (decision.reason === 'ambiguous') return 'nie zastosowano: nie można jednoznacznie przypisać zmian po tej decyzji.';
+      return undefined;
+    }
+    return new Map(decision.changes.map(({ before, after }) => [before.id, after?.id ?? null]));
   } catch {
-    // Nothing was changed yet: the one-by-one loop decides what is left and says why it could not.
-    return false;
-  }
-  if (prepared.isErr()) return false;
-  try {
-    inner.resolveOnSession.call(reviewer, prepared);
-    return true;
-  } catch {
-    // R5b-B (nit): the reviewer may be half changed; a refusal makes the step return to the bytes before it (the
-    // caller then decides the changes one by one on a fresh reviewer).
     return 'nie zastosowano: silnik folio przerwał rozstrzyganie zmian naraz; przywrócono stan sprzed decyzji i decyzji nie zapisano.';
   }
 }
@@ -934,7 +913,10 @@ export class FolioEngineSession implements EngineSession {
 
   /** A folio reviewer over the package as folio can read it (R7a-2: UTF-16 parts as UTF-8). */
   private async openReviewer(bytes: Uint8Array, author: string): Promise<FolioDocxReviewer> {
-    return FolioDocxReviewer.fromBuffer(toArrayBuffer(await toFolioView(bytes)), { author });
+    return FolioDocxReviewer.fromBuffer(toArrayBuffer(await toFolioView(bytes)), {
+      author,
+      reservedRevisionIds: [...this.revisionIdsSeen],
+    });
   }
 
   /**
@@ -948,12 +930,11 @@ export class FolioEngineSession implements EngineSession {
     baseBytes?: Uint8Array,
     isolateReviewer = false,
   ): Promise<string | null> {
-    const canFork = isolateReviewer && !baseBytes && author === ASSISTANT
-      && typeof (this.reviewer as { fork?: () => FolioDocxReviewer }).fork === 'function';
+    const canFork = isolateReviewer && !baseBytes && author === ASSISTANT;
     const reviewer = baseBytes
       ? await this.openReviewer(baseBytes, author)
       : canFork
-        ? (this.reviewer as { fork: () => FolioDocxReviewer }).fork()
+        ? this.reviewer.fork()
         : author === ASSISTANT
           ? this.reviewer
           : await this.openReviewer(this.current, author);
@@ -2913,12 +2894,13 @@ export class FolioEngineSession implements EngineSession {
     return this.commit(ASSISTANT, (reviewer) => {
       const all = plans.flatMap((plan) => plan.targets);
       // A single decision goes through folio's public acceptChange / rejectChange; a bulk one is resolved together.
-      const together = plans.length > 1 && resolveTogether(reviewer, all, action);
-      if (typeof together === 'string') return together;
-      const pending = together ? new Set(reviewer.getChanges().map((change) => change.id)) : undefined;
+      const successors = plans.length > 1 ? resolveTogether(reviewer, all, action) : undefined;
+      if (typeof successors === 'string') return successors;
       for (const plan of plans) {
-        for (const id of plan.targets) {
-          if (pending && !pending.has(id)) continue;
+        for (const target of plan.targets) {
+          const successor = successors?.get(target);
+          if (successor === null) continue;
+          const id = successor ?? target;
           const ok = action === 'accept' ? reviewer.acceptChange(id) : reviewer.rejectChange(id);
           if (!ok && reviewer.getChanges().some((change) => change.id === id)) {
             return `nie zastosowano: silnik folio nie ${action === 'accept' ? 'przyjął' : 'odrzucił'} zmiany ${plan.changeId} (w:id ${id} nadal jest na liście getChanges()); decyzji nie zapisano.`;
@@ -3348,8 +3330,7 @@ export class FolioEngineSession implements EngineSession {
         return refuse('nie zastosowano: po zmianie typografii wstawka Asystenta nadal ma tekst do zmiany (sprawdzono reguły typografii jeszcze raz na tekście po zapisie); przywrócono stan sprzed typografii.');
       }
       // A wave is the longest prefix of the pending insertions (in document order) with distinct paragraphs: edits and
-      // proposal records stay independent, and the order is exactly the sequential order, so folio hands out the same
-      // new w:ids as the one-by-one path (review: skipping a second insertion of a paragraph reordered them).
+      // proposal records stay independent. Skipping a second insertion of a paragraph would reorder the waves.
       const seenAnchors = new Set<string>();
       const wave: TypographyUpdate[] = [];
       for (const item of pending) {
@@ -3592,6 +3573,15 @@ export class FolioEngineSession implements EngineSession {
       parts: [],
       paragraphs: FolioEngineSession.touched(prepared.map((item) => item.place.block.id)),
       preserves: 'R',
+      // Folio applies a range batch from the end of the document. Assign only this
+      // wave's new revision IDs in reading order, as sequential rewrites would.
+      transform: (beforeXml, afterXml) => {
+        const previous = revisionTagIds(beforeXml);
+        const fresh = [...revisionTagIds(afterXml)].filter((id) => !previous.has(id));
+        if (fresh.every((id, i) => i === 0 || id > fresh[i - 1])) return afterXml;
+        const ordered = [...fresh].sort((a, b) => a - b);
+        return renumberRevisions(afterXml, new Map(fresh.map((id, i) => [id, ordered[i]])));
+      },
       post: (beforeXml, afterXml) => {
         const mismatch = batchRewriteMismatch(beforeXml, afterXml, replacements, ASSISTANT);
         return mismatch ? `typography-batch:${mismatch}` : null;

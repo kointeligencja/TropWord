@@ -406,7 +406,7 @@ function attributesOf(text: string): Array<[name: string, quotedValue: string]> 
   return [...text.slice(start).matchAll(/([^ \t\r\n=<>/"']+)[ \t\r\n]*=[ \t\r\n]*("[^"]*"|'[^']*')/g)].map((match) => [match[1], match[2]]);
 }
 
-function withDeclarationsOf(scope: NamespaceScope, openTag: string): NamespaceScope {
+export function withDeclarationsOf(scope: NamespaceScope, openTag: string): NamespaceScope {
   if (!openTag.includes('xmlns') && !openTag.includes('xml:space')) return scope;
   let next: Map<string, string> | null = null;
   for (const [name, value] of attributesOf(openTag)) {
@@ -419,7 +419,7 @@ function withDeclarationsOf(scope: NamespaceScope, openTag: string): NamespaceSc
   return next ?? scope;
 }
 
-const serializeScope = (scope: NamespaceScope): string =>
+export const serializeScope = (scope: NamespaceScope): string =>
   [...scope].map(([prefix, uri]) => (prefix === 'xml:space' ? `xml:space=${uri}` : prefix ? `xmlns:${prefix}=${uri}` : `xmlns=${uri}`)).join(' ');
 
 /** The fixed declarations, then the ones in scope (a prefix the file declares keeps the file's namespace). */

@@ -259,9 +259,17 @@ test('N5 tables, nested tables and footnotes survive edits (headless; the in-win
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
-test('N6 hiding the built-in accept/reject buttons: what the folio-react source exposes (browser behaviour NOT verified)', () => {
+// The package splits the editor props and ref into nested declaration files.
+function editorDeclarations() {
   const dir = path.join(ROOT, 'node_modules', '@stll', 'folio-react', 'dist');
-  const typings = fs.readdirSync(dir).filter((name) => name.endsWith('.d.ts')).map((name) => fs.readFileSync(path.join(dir, name), 'utf8')).join('\n');
+  return fs.readdirSync(dir, { recursive: true, encoding: 'utf8' })
+    .filter((name) => name.endsWith('.d.ts'))
+    .map((name) => fs.readFileSync(path.join(dir, name), 'utf8'))
+    .join('\n');
+}
+
+test('N6 hiding the built-in accept/reject buttons: what the folio-react source exposes (browser behaviour NOT verified)', () => {
+  const typings = editorDeclarations();
   const prop = (name: string) => new RegExp(`\\b${name}\\??:`).test(typings);
   const found = Object.fromEntries(['showReviewControls', 'readOnly', 'reviewDisplayMode', 'customContextMenuItems', 'onCustomContextAction', 'loadDocumentBuffer', 'hasPendingChanges', 'showToolbar'].map((name) => [name, prop(name)]));
   const decisionProps = [...typings.matchAll(/\b(on(?:Accept|Reject)\w*|hide(?:Accept|Reject)\w*|show(?:Accept|Reject)\w*|disable(?:Accept|Reject)\w*)\??:/g)].map((match) => match[1]);
@@ -272,8 +280,7 @@ test('N6 hiding the built-in accept/reject buttons: what the folio-react source 
 
 // ---------------------------------------------------------------------------------------------------------------------
 test('N7 selection and undo after loadDocumentBuffer: only the API surface is checked in Node', () => {
-  const dir = path.join(ROOT, 'node_modules', '@stll', 'folio-react', 'dist');
-  const typings = fs.readdirSync(dir).filter((name) => name.endsWith('.d.ts')).map((name) => fs.readFileSync(path.join(dir, name), 'utf8')).join('\n');
+  const typings = editorDeclarations();
   const present = { loadDocumentBuffer: /loadDocumentBuffer:/.test(typings), loadDocument: /loadDocument:/.test(typings), hasPendingChanges: /hasPendingChanges:/.test(typings), scrollToParaId: /scrollToParaId/.test(typings), undoOrHistory: /\b(undo|redo)\b/.test(typings) };
   record('N7', { apiPresent: present, selectionAndUndoBehaviour: 'NIESPRAWDZONE (R3: Playwright, zaznaczenie, kursor i Ctrl+Z po loadDocumentBuffer)' });
   assert.equal(present.loadDocumentBuffer, true);
@@ -360,7 +367,9 @@ test('N9 a change in a header can be decided individually? (by id vs the whole s
     otherAuthorChangesLeftAfterWholeStory: after.filter((c) => c.author !== AI).length,
     conclusion: 'decyzje w naglowku tylko dla calej historii; zmiany innych autorow w tej samej historii sa rozstrzygane razem',
   });
-  assert.equal(byIdRejected, 0, 'folio 0.89.0 cannot decide a header change by id (re-check on every version bump)');
+  assert.ok(mine.length > 0);
+  assert.equal(byIdRejected, 0, 're-check individual header rejection on every version bump');
+  assert.equal(byIdAccepted, 0, 're-check individual header acceptance on every version bump');
   assert.equal(whole, true);
 });
 

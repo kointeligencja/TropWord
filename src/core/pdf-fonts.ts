@@ -6,7 +6,7 @@
  * `word/styles.xml` (`docDefaults`, default styles, and `w:basedOn` chains), and actual visible
  * text runs in `word/document.xml`, active headers/footers, footnotes, and endnotes.
  *
- * Compares fonts actually used on visible text against the 8 families bundled in `@stll/folio-fonts`
+ * Compares fonts actually used on visible text against the text families bundled in `@stll/folio-fonts`
  * (and their direct metric-compatible equivalents), resolves `w:altName`, and reports which
  * requested font is replaced by which bundled family in the exported PDF.
  */
@@ -14,51 +14,42 @@ import JSZip from 'jszip';
 import { SaxesParser } from 'saxes';
 import type { PdfMissingFont } from './types';
 
-export const BUNDLED_FOLIO_FONT_FAMILIES = [
-  'Arimo',
-  'Caladea',
-  'Carlito',
-  'Cousine',
-  'Lato',
-  'Noto Sans Arabic',
-  'Source Sans 3',
-  'Tinos',
-] as const;
+import { FOLIO_FONT_FAMILIES, FOLIO_FONT_PACKAGES, type FolioFontFamilyName } from '@stll/folio-fonts';
 
-export type BundledFolioFontFamily = (typeof BUNDLED_FOLIO_FONT_FAMILIES)[number];
+export type BundledFolioFontFamily = FolioFontFamilyName;
 
-/**
- * Fonts directly covered by `@stll/folio-fonts` without triggering a metric-mismatch warning:
- * the 8 bundled families themselves plus their metric-identical Croscore/Liberation/PostScript
- * counterparts and the designated folio-fonts substitutes declared in `@stll/folio-core`.
- */
+export const BUNDLED_FOLIO_FONT_FAMILIES = FOLIO_FONT_FAMILIES
+  .filter(({ role }) => role === 'text')
+  .map(({ family }) => {
+    if (!isBundledFamily(family)) throw new Error('Missing PDF font package: ' + family);
+    return family;
+  });
+
+function isBundledFamily(name: string): name is FolioFontFamilyName {
+  return Object.hasOwn(FOLIO_FONT_PACKAGES, name);
+}
+
+// Symbol-only faces cover individual glyphs, not an entire requested text family.
 export const DIRECTLY_COVERED_PDF_FONTS: ReadonlyMap<string, BundledFolioFontFamily> = new Map([
+  ...BUNDLED_FOLIO_FONT_FAMILIES.map((family): [string, BundledFolioFontFamily] => [family.toLowerCase(), family]),
   // Arimo (Arial metric-compatible)
-  ['arimo', 'Arimo'],
   ['arial', 'Arimo'],
   ['liberation sans', 'Arimo'],
   // Caladea (Cambria metric-compatible)
-  ['caladea', 'Caladea'],
   ['cambria', 'Caladea'],
   // Carlito (Calibri metric-compatible)
-  ['carlito', 'Carlito'],
   ['calibri', 'Carlito'],
   // Cousine (Courier New metric-compatible)
-  ['cousine', 'Cousine'],
   ['courier new', 'Cousine'],
   ['liberation mono', 'Cousine'],
   // Lato (Aptos / Aptos Display substitute in folio-fonts)
-  ['lato', 'Lato'],
   ['aptos', 'Lato'],
   ['aptos display', 'Lato'],
   // Noto Sans Arabic (Dubai & Arabic script)
-  ['noto sans arabic', 'Noto Sans Arabic'],
   ['dubai', 'Noto Sans Arabic'],
   // Source Sans 3 (Segoe UI substitute in folio-fonts)
-  ['source sans 3', 'Source Sans 3'],
   ['segoe ui', 'Source Sans 3'],
   // Tinos (Times New Roman metric-compatible)
-  ['tinos', 'Tinos'],
   ['times new roman', 'Tinos'],
   ['timesnewromanpsmt', 'Tinos'],
   ['liberation serif', 'Tinos'],
@@ -87,7 +78,7 @@ const KNOWN_UNBUNDLED_FALLBACKS: ReadonlyMap<string, BundledFolioFontFamily> = n
   ['batang', 'Tinos'],
   ['dejavu serif', 'Tinos'],
   // Sans-serif -> Arimo
-  ['verdana', 'Arimo'],
+  ['verdana', 'Montserrat'],
   ['tahoma', 'Arimo'],
   ['trebuchet ms', 'Arimo'],
   ['helvetica', 'Arimo'],
@@ -96,7 +87,6 @@ const KNOWN_UNBUNDLED_FALLBACKS: ReadonlyMap<string, BundledFolioFontFamily> = n
   ['franklin gothic book', 'Arimo'],
   ['lucida sans', 'Arimo'],
   ['lucida sans unicode', 'Arimo'],
-  ['montserrat', 'Arimo'],
   ['impact', 'Arimo'],
   ['dejavu sans', 'Arimo'],
   ['roboto', 'Arimo'],
@@ -863,7 +853,7 @@ export async function parseFontTableFromDocx(
 
 /**
  * Inspects a `.docx` package and returns all fonts actually used on visible text that are not
- * among the 8 bundled `@stll/folio-fonts` families (or their metric-compatible equivalents),
+ * among the bundled `@stll/folio-fonts` families (or their metric-compatible equivalents),
  * resolved through `word/fontTable.xml` (`w:altName`), `word/styles.xml`, and `word/theme/theme1.xml`.
  */
 export async function detectMissingPdfFonts(docxBytes: Uint8Array): Promise<PdfMissingFont[]> {
@@ -966,7 +956,7 @@ export function formatMissingFontMapping(item: PdfMissingFont): string {
 
 /**
  * Guard 4: Builds a clear Polish warning for PDF export when the document uses fonts outside
- * the 8 bundled `@stll/folio-fonts` families. Export remains allowed after explicit confirmation.
+ * the bundled `@stll/folio-fonts` families. Export remains allowed after explicit confirmation.
  */
 export function buildFontWarning(missingFonts: readonly PdfMissingFont[]): string | null {
   if (missingFonts.length === 0) return null;

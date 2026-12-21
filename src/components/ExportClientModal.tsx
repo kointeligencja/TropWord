@@ -80,7 +80,7 @@ interface ExportClientModalProps {
   authorAliasWarnings?: readonly AuthorAliasWarning[];
   /** R-WC5 (G4): aliases explicitly confirmed by the lawyer as their own for this document. */
   confirmedAuthorAliases?: readonly string[];
-  /** R-PDF-F: fonts actually used in the document that are outside the 8 bundled @stll/folio-fonts families. */
+  /** R-PDF-F: fonts actually used in the document that are outside the bundled @stll/folio-fonts families. */
   missingFonts?: readonly PdfMissingFont[];
   /** KOM-05: the comments written by the assistant, which the redline export leaves out unless the lawyer includes them. */
   assistantCommentCount?: number;
@@ -626,7 +626,7 @@ export function ExportClientModal({
               </p>
             )}
 
-            {/* R-PDF-F: proactive pre-export notice when the document uses fonts outside the 8 bundled PDF families */}
+            {/* R-PDF-F: proactive pre-export notice when the document uses fonts outside the bundled PDF families */}
             {mode === 'clean' && onExportPdf && (missingFonts?.length ?? 0) > 0 && !pdfWarningResult && !pdfSuccess && (
               <div
                 role="status"

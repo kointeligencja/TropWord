@@ -1,3 +1,4 @@
+import { combinedWarningFixture } from '../../tests/helpers/pdf-warning-fixture';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import EventEmitter from 'node:events';
@@ -19,9 +20,7 @@ import {
 import { extractPdfPages } from '../core/pdf-text-extract';
 
 const EDYTOR_FIXTURES = path.resolve(process.cwd(), 'tests/fixtures/edytor');
-const WORD_FIXTURES = path.resolve(process.cwd(), 'tests/fixtures/word');
 const readEdytorFixture = (name: string) => fs.readFile(path.join(EDYTOR_FIXTURES, name));
-const readWordFixture = (name: string) => fs.readFile(path.join(WORD_FIXTURES, name));
 const sha256 = (buf: Uint8Array | Buffer) => crypto.createHash('sha256').update(buf).digest('hex');
 
 async function setupWorkspace(t: TestContext, files: Record<string, Uint8Array | Buffer>, author = 'Prawnik') {
@@ -249,7 +248,7 @@ test('R6c-03 exportPdf enforces Guard 1 (mutant PDF refused, no file written) an
   setPdfWorkerFactoryForTests(null);
   await terminatePdfWorker();
 
-  const arimr = await readWordFixture('formularz-ofertowy-arimr.docx');
+  const arimr = await combinedWarningFixture();
   const { workspace: wsArimr, hub: hubArimr } = await setupWorkspace(t, { 'arimr.docx': arimr });
   const docArimr = await hubArimr.openDocument('arimr.docx', 'review');
 
@@ -318,7 +317,7 @@ test('R6c-03 exportPdf enforces Guard 1 (mutant PDF refused, no file written) an
 });
 
 test('R6c-03b warningConfirmation is bound to docId and cleanContentSha256 (blocks replay across two documents with identical warnings and revision)', async (t: TestContext) => {
-  const arimr = await readWordFixture('formularz-ofertowy-arimr.docx');
+  const arimr = await combinedWarningFixture();
   const { workspace, hub } = await setupWorkspace(t, {
     'arimr-a.docx': arimr,
     'arimr-b.docx': arimr,

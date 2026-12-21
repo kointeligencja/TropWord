@@ -1,3 +1,4 @@
+import { combinedWarningFixture, withFixedBodyEdge } from '../../tests/helpers/pdf-warning-fixture';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -91,6 +92,16 @@ function mutatePdfDropTextBlocks(pdfBytes: Uint8Array, dropBlockPredicate: (bloc
   return new Uint8Array(Buffer.concat([buf.subarray(0, objStart), newObj, buf.subarray(objEnd)]));
 }
 
+// Rendering order and the number of font runs per block vary between PDF writers.
+function withoutTextBlock(bytes: Uint8Array, phrase: string): Uint8Array {
+  assert.ok(extractPdfPages(bytes).pages[0].text.includes(phrase));
+  for (let block = 0; ; block += 1) {
+    // mutatePdfDropTextBlocks asserts that the requested block exists.
+    const candidate = mutatePdfDropTextBlocks(bytes, (index) => index === block);
+    if (!extractPdfPages(candidate).pages[0].text.includes(phrase)) return candidate;
+  }
+}
+
 test('R6c-C1 umowa-lo.docx exports to PDF cleanly: all 3 guards pass, header/footer/footnote/Polish chars verified', async () => {
   const docx = await readEdytorFixture('umowa-lo.docx');
   const res = await exportCleanDocxToPdf(new Uint8Array(docx), { timestamp: FIXED_TIMESTAMP });
@@ -135,7 +146,7 @@ test('R6c-C3 regulamin-pracy-kprm.docx (32 pages, 4 footnotes) triggers Guard 2 
   assert.equal(refused.requiresLayoutConfirmation, false);
   assert.ok(typeof refused.warningFingerprint === 'string' && refused.warningFingerprint.length === 64);
   const expectedGlyphSentence =
-    'Ostrzeżenie: czcionki PDF nie obsługują znaków: „□” (U+25A1), U+F02A (w PDF zostaną zastąpione symbolem zastępczym). Potwierdź zapis mimo to, aby utworzyć plik PDF.';
+    'Ostrzeżenie: czcionki PDF nie obsługują znaku U+F02A (w PDF zostanie zastąpiony symbolem zastępczym). Potwierdź zapis mimo to, aby utworzyć plik PDF.';
   assert.equal(refused.glyphWarning, expectedGlyphSentence);
   assert.equal(refused.reason, expectedGlyphSentence);
 
@@ -162,10 +173,18 @@ test('R6c-C3 regulamin-pracy-kprm.docx (32 pages, 4 footnotes) triggers Guard 2 
   assert.deepEqual(accepted.warnings, [expectedGlyphSentence]);
 });
 
-test('R6c-C4 formularz-ofertowy-arimr.docx triggers BOTH Guard 2 (∑) and Guard 3 (footer overlap on pages 1, 3, 4, 5, 6) with exact sentences; bound confirmation token required', async () => {
+test('R6c-C4 the original ARiMR form reflows around the footer and preserves the summation sign', async () => {
   const docx = await readWordFixture('formularz-ofertowy-arimr.docx');
+  const clean = await exportCleanDocxToPdf(docx, { timestamp: FIXED_TIMESTAMP });
+  assert.equal(clean.ok, true);
+  assert.deepEqual(clean.overlapPages, []);
+  assert.ok(extractPdfPages(clean.bytes).pages.some((page) => page.text.includes('∑')));
+});
+
+test('R6c-C4 modified ARiMR form triggers BOTH Guard 2 (ა) and Guard 3 (footer overlap on pages 1, 3, 4, 5, 6) with exact sentences; bound confirmation token required', async () => {
+  const docx = await combinedWarningFixture();
   const expectedGlyphSentence =
-    'Ostrzeżenie: czcionki PDF nie obsługują znaku „∑” (U+2211) (w PDF zostanie zastąpiony symbolem zastępczym). Potwierdź zapis mimo to, aby utworzyć plik PDF.';
+    'Ostrzeżenie: czcionki PDF nie obsługują znaku „ა” (U+10D0) (w PDF zostanie zastąpiony symbolem zastępczym). Potwierdź zapis mimo to, aby utworzyć plik PDF.';
   const expectedLayoutSentence =
     'Ostrzeżenie: stopka nachodzi na treść dokumentu na stronach: 1, 3, 4, 5, 6. Potwierdź zapis mimo to, aby utworzyć plik PDF.';
 
@@ -209,8 +228,7 @@ test('R6c-C5 Guard 1 refuses a mutant PDF missing 1 paragraph or multiple paragr
   const cleanRes = await exportCleanDocxToPdf(new Uint8Array(docx), { timestamp: FIXED_TIMESTAMP });
   assert.equal(cleanRes.ok, true);
 
-  // Drop text block #0 (the document title paragraph) -> 1 missing paragraph
-  const mutant1 = mutatePdfDropTextBlocks(cleanRes.bytes, (idx) => idx === 0);
+  const mutant1 = withoutTextBlock(cleanRes.bytes, 'UMOWA O ŚWIADCZENIE USŁUG');
   const check1 = await verifyPdfExport(new Uint8Array(docx), mutant1, {
     unencodable: [],
     unsupported: [],
@@ -244,9 +262,7 @@ test('R6c-C6 Guard 1 refuses a mutant PDF missing a footnote, header, or footer 
   const cleanRes = await exportCleanDocxToPdf(new Uint8Array(docx), { timestamp: FIXED_TIMESTAMP });
   assert.equal(cleanRes.ok, true);
 
-  // Extract total BT..ET blocks; header/footer/footnote are emitted at the end of page 1.
-  // Dropping the last 6 blocks removes footer and header (and possibly footnote).
-  const mutantNoHf = mutatePdfDropTextBlocks(cleanRes.bytes, (idx) => idx >= 35);
+  const mutantNoHf = withoutTextBlock(cleanRes.bytes, 'Umowa syntetyczna');
   const check = await verifyPdfExport(new Uint8Array(docx), mutantNoHf, {
     unencodable: [],
     unsupported: [],
@@ -273,7 +289,11 @@ test('R6c-C7 Guard 3 synthetic positive (tall header overlapping body) and negat
     return xml.replace('</w:hdr>', `${extra}</w:hdr>`);
   });
 
-  const refused = await exportCleanDocxToPdf(new Uint8Array(tallHeaderDocx), { timestamp: FIXED_TIMESTAMP });
+  const reflowed = await exportCleanDocxToPdf(tallHeaderDocx, { timestamp: FIXED_TIMESTAMP });
+  assert.equal(reflowed.ok, true);
+  assert.deepEqual(reflowed.overlapPages, []);
+  const fixed = await withFixedBodyEdge(tallHeaderDocx, 'top');
+  const refused = await exportCleanDocxToPdf(fixed, { timestamp: FIXED_TIMESTAMP });
   assert.equal(refused.ok, false);
   assert.equal(refused.code, 'layout_warnings');
   assert.equal(refused.requiresLayoutConfirmation, true);
@@ -283,7 +303,7 @@ test('R6c-C7 Guard 3 synthetic positive (tall header overlapping body) and negat
     'Ostrzeżenie: nagłówek nachodzi na treść dokumentu na stronie 1. Potwierdź zapis mimo to, aby utworzyć plik PDF.',
   );
 
-  const accepted = await exportCleanDocxToPdf(new Uint8Array(tallHeaderDocx), {
+  const accepted = await exportCleanDocxToPdf(fixed, {
     timestamp: FIXED_TIMESTAMP,
     confirmWarningsFingerprint: refused.warningFingerprint,
   });
@@ -319,18 +339,18 @@ test('R6c-C7 Guard 3 synthetic positive (tall header overlapping body) and negat
 
 test('R6c-C8 Guard 2 synthetic unencodable single character refuses with exact singular Polish sentence, then succeeds with bound token', async () => {
   const baseDocx = await readEdytorFixture('umowa-lo.docx');
-  const withSum = await editZipXml(baseDocx, 'word/document.xml', (xml) =>
-    xml.replace('UMOWA O ŚWIADCZENIE USŁUG', 'UMOWA ∑ O ŚWIADCZENIE USŁUG'),
+  const withUnsupportedGlyph = await editZipXml(baseDocx, 'word/document.xml', (xml) =>
+    xml.replace('UMOWA O ŚWIADCZENIE USŁUG', 'UMOWA ა O ŚWIADCZENIE USŁUG'),
   );
-  const refused = await exportCleanDocxToPdf(new Uint8Array(withSum), { timestamp: FIXED_TIMESTAMP });
+  const refused = await exportCleanDocxToPdf(new Uint8Array(withUnsupportedGlyph), { timestamp: FIXED_TIMESTAMP });
   assert.equal(refused.ok, false);
   assert.equal(refused.code, 'glyph_warnings');
   assert.equal(
     refused.reason,
-    'Ostrzeżenie: czcionki PDF nie obsługują znaku „∑” (U+2211) (w PDF zostanie zastąpiony symbolem zastępczym). Potwierdź zapis mimo to, aby utworzyć plik PDF.',
+    'Ostrzeżenie: czcionki PDF nie obsługują znaku „ა” (U+10D0) (w PDF zostanie zastąpiony symbolem zastępczym). Potwierdź zapis mimo to, aby utworzyć plik PDF.',
   );
 
-  const accepted = await exportCleanDocxToPdf(new Uint8Array(withSum), {
+  const accepted = await exportCleanDocxToPdf(new Uint8Array(withUnsupportedGlyph), {
     timestamp: FIXED_TIMESTAMP,
     confirmWarningsFingerprint: refused.warningFingerprint,
   });
@@ -445,23 +465,8 @@ test('R6c-C9 Guard 1 unreadable PDF + endnote completeness + Guard 2 Polish unsu
 
   // Mutant PDF #2 (endnoteExport.bytes with ONLY the endnote text block dropped; body callout intact)
   // must refuse with exact 1-paragraph sentence naming the endnote!
-  const endnotePages = extractPdfPages(endnoteExport.bytes);
-  assert.ok(endnotePages.pages[0].text.includes('Przypis końcowy'), 'endnote text must exist on page 1');
-  // Find which BT...ET block on page 1 contains the endnote text by trying dropping single blocks
-  let endnoteOnlyMutant: Uint8Array | null = null;
-  for (let b = 0; b < 80; b += 1) {
-    try {
-      const candidate = mutatePdfDropTextBlocks(endnoteExport.bytes, (idx) => idx === b);
-      const candText = extractPdfPages(candidate).pages[0].text;
-      if (!candText.includes('Przypis końcowy') && candText.includes('Strony ustalają')) {
-        endnoteOnlyMutant = candidate;
-        break;
-      }
-    } catch {
-      break;
-    }
-  }
-  assert.ok(endnoteOnlyMutant, 'must produce mutant PDF missing only the endnote block');
+  const endnoteOnlyMutant = withoutTextBlock(endnoteExport.bytes, 'Przypis końcowy');
+  assert.ok(extractPdfPages(endnoteOnlyMutant).pages[0].text.includes('Strony ustalają'));
   const missingEndnoteOnly = await verifyPdfExport(docxWithEndnote, endnoteOnlyMutant, {
     unencodable: [],
     unsupported: [],

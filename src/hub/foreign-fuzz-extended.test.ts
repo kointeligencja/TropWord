@@ -15,7 +15,9 @@ import { getStructuredSnapshot } from '../core/editor-adapter';
 import { FolioEngineSession } from '../core/folio-engine-session';
 import { validateProposeEdit } from '../core/anchor-validator';
 import {
-  canonicalForeignXml,
+  canonicalForeignXmlIn,
+  serializeScope,
+  withDeclarationsOf,
   collectForeignElements,
   describeForeignInvariantViolation,
   readForeignPackageParts,
@@ -66,6 +68,7 @@ interface StrictElement {
   author: string | undefined; // undefined means authorless
   revisionId?: string;
   outerXml: string;
+  namespaces: string;
   kind: 'authored' | 'authorless' | 'comment-marker';
   coveredBy: ForeignChangeKey[];
 }
@@ -85,29 +88,31 @@ function collectStrictProtectedElements(parts: ReadonlyMap<string, string>): Str
   const foreignCommentIds = new Map<string, string | undefined>();
   for (const [part, xml] of parts) {
     if (!part.endsWith('.xml')) continue;
-    const visit = (el: XmlElementSpan, coveredBy: ForeignChangeKey[]) => {
+    const visit = (el: XmlElementSpan, coveredBy: ForeignChangeKey[], scope: ReadonlyMap<string, string>) => {
       const open = xml.slice(el.start, el.openEnd);
       const author = attr(open, 'w:author') ?? attr(open, 'w15:author') ?? attr(open, 'w16cex:author');
       const revisionId = attr(open, 'w:id');
       let nextCovered = coveredBy;
       if (author !== undefined && !ownAuthors.has(author)) {
-        found.push({ part, name: el.name, author, revisionId, outerXml: xml.slice(el.start, el.end), kind: 'authored', coveredBy });
+        found.push({ part, name: el.name, author, revisionId, outerXml: xml.slice(el.start, el.end), namespaces: serializeScope(scope), kind: 'authored', coveredBy });
         if (revisionId) nextCovered = [...coveredBy, { part, name: el.name, revisionId, author }];
         if (el.name === 'w:comment' && revisionId) foreignCommentIds.set(revisionId, author);
       } else if (author === undefined && (revisionElementRx.test(el.name) || el.name === 'w:comment')) {
-        found.push({ part, name: el.name, author: undefined, revisionId, outerXml: xml.slice(el.start, el.end), kind: 'authorless', coveredBy });
+        found.push({ part, name: el.name, author: undefined, revisionId, outerXml: xml.slice(el.start, el.end), namespaces: serializeScope(scope), kind: 'authorless', coveredBy });
         if (el.name === 'w:comment' && revisionId) foreignCommentIds.set(revisionId, undefined);
       }
-      el.children.forEach((child) => visit(child, nextCovered));
+      const inner = withDeclarationsOf(scope, open);
+      el.children.forEach((child) => visit(child, nextCovered, inner));
     };
-    indexXmlElements(xml).forEach((el) => visit(el, []));
+    indexXmlElements(xml).forEach((el) => visit(el, [], new Map()));
   }
   if (foreignCommentIds.size > 0) {
     for (const [part, xml] of parts) {
       if (!part.endsWith('.xml')) continue;
-      const visit = (el: XmlElementSpan) => {
+      const visit = (el: XmlElementSpan, scope: ReadonlyMap<string, string>) => {
+        const open = xml.slice(el.start, el.openEnd);
         if (commentMarkerRx.test(el.name)) {
-          const cid = attr(xml.slice(el.start, el.openEnd), 'w:id');
+          const cid = attr(open, 'w:id');
           if (cid && foreignCommentIds.has(cid)) {
             found.push({
               part,
@@ -115,14 +120,16 @@ function collectStrictProtectedElements(parts: ReadonlyMap<string, string>): Str
               author: foreignCommentIds.get(cid),
               revisionId: cid,
               outerXml: xml.slice(el.start, el.end),
+              namespaces: serializeScope(scope),
               kind: 'comment-marker',
               coveredBy: [],
             });
           }
         }
-        el.children.forEach(visit);
+        const inner = withDeclarationsOf(scope, open);
+        el.children.forEach((child) => visit(child, inner));
       };
-      indexXmlElements(xml).forEach(visit);
+      indexXmlElements(xml).forEach((el) => visit(el, new Map()));
     }
   }
   return found;
@@ -164,7 +171,7 @@ function checkStrictOracle(
     for (const e of items) {
       if (dropComments && isCommentMat(e)) continue;
       if (isDirectlyResolved(e)) continue;
-      const key = `${e.part}\0${canonical ? canonicalForeignXml(e.outerXml) : e.outerXml}`;
+      const key = `${e.part}\0${canonical ? canonicalForeignXmlIn(e.outerXml, e.namespaces) : e.outerXml}`;
       const row = m.get(key);
       if (row) row.count += 1;
       else m.set(key, { count: 1, sample: e });
@@ -188,6 +195,18 @@ function checkStrictOracle(
   }
   return null;
 }
+
+test('O9 compares inherited binding URIs and preserves foreign comment text', () => {
+  const elements = (uri: string, value: string) => collectStrictProtectedElements(new Map([
+    ['word/comments.xml', `<w:comments ${ns} xmlns:f="${uri}"><w:comment w:author="Anna" w:id="7" f:pointAnchor="1"><w:p><w:r><w:t>${value}</w:t></w:r></w:p></w:comment></w:comments>`],
+  ]));
+  const before = elements('urn:stella:folio', 'A');
+  assert.equal(before.length, 1);
+  const check = (uri: string, text: string) => checkStrictOracle(before, elements(uri, text), [], false, false, true);
+  assert.equal(check('urn:stella:folio', 'A'), null);
+  assert.ok(check('urn:other', 'A'));
+  assert.ok(check('urn:stella:folio', 'B'));
+});
 
 function buildFragments(rng: () => number, idGen: { n: number }): string[] {
   const own = rng() < 0.5 ? 'Asystent' : lawyer;

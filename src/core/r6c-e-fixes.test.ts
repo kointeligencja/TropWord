@@ -122,7 +122,7 @@ async function renderPdfBytes(docxBytes: Uint8Array): Promise<Uint8Array> {
   throw new Error(`Expected PDF export to succeed, got: ${JSON.stringify(first)}`);
 }
 
-test('R6c-E1 (Blocker 1a / d4) header/footer distance >= page margin returns confirmable layout_warnings, not incomplete_text', async () => {
+test('R6c-E1 (Blocker 1a / d4) header/footer at the margin reflow unless fixed margins force a confirmable overlap', async () => {
   const cases: Array<[number, number, number, number]> = [
     [709, 709, 709, 709],
     [851, 1134, 851, 1134],
@@ -131,7 +131,7 @@ test('R6c-E1 (Blocker 1a / d4) header/footer distance >= page margin returns con
   ];
 
   for (const [top, headerDist, bottom, footerDist] of cases) {
-    const docx = await buildSectionsDocx(
+    const make = (fixed: boolean) => buildSectionsDocx(
       [
         {
           body: FILL(3) + BR + FILL(3, 'G'),
@@ -139,8 +139,8 @@ test('R6c-E1 (Blocker 1a / d4) header/footer distance >= page margin returns con
             ['header', 'default', 'header1'],
             ['footer', 'default', 'footer1'],
           ],
-          top,
-          bottom,
+          top: fixed ? -Math.max(1, top) : top,
+          bottom: fixed ? -Math.max(1, bottom) : bottom,
           headerDist,
           footerDist,
         },
@@ -151,6 +151,9 @@ test('R6c-E1 (Blocker 1a / d4) header/footer distance >= page margin returns con
       },
     );
 
+    const reflowed = await exportCleanDocxToPdf(await make(false), { timestamp: FIXED_TIMESTAMP });
+    assert.equal(reflowed.ok, true, `top=${top} header=${headerDist}: Word grows positive margins to clear the header`);
+    const docx = await make(true);
     const first = await exportCleanDocxToPdf(docx, { timestamp: FIXED_TIMESTAMP });
     assert.equal(first.ok, false, `top=${top} header=${headerDist}: expected layout_warnings`);
     assert.equal(
@@ -180,8 +183,8 @@ test('R6c-E2 (Blocker 1b / d5) letterhead with 2 cm logo above firm name in head
     `<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1800000" cy="${emuH}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>` +
     `</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
 
-  const docx = await buildSectionsDocx(
-    [{ body: FILL(3) + BR + FILL(3, 'G'), refs: [['header', 'default', 'header1']] }],
+  const make = (top: number) => buildSectionsDocx(
+    [{ body: FILL(3) + BR + FILL(3, 'G'), refs: [['header', 'default', 'header1']], top }],
     { header1: imgPara + P('Kancelaria Adwokacka Jan Przykładowy') },
     (zip) => {
       zip.file('word/media/logo.png', makeTinyPng(20, 8));
@@ -192,6 +195,9 @@ test('R6c-E2 (Blocker 1b / d5) letterhead with 2 cm logo above firm name in head
     },
   );
 
+  const reflowed = await exportCleanDocxToPdf(await make(1417), { timestamp: FIXED_TIMESTAMP });
+  assert.equal(reflowed.ok, true, 'auto margin clears the logo and firm name');
+  const docx = await make(-1417);
   const first = await exportCleanDocxToPdf(docx, { timestamp: FIXED_TIMESTAMP });
   assert.equal(first.ok, false);
   assert.equal(first.code, 'layout_warnings', `letterhead logo expected layout_warnings, got ${first.code}: ${first.reason}`);
@@ -223,6 +229,20 @@ test('R6c-E3 (Blocker 2 / d1 F2/F5/F7, d2 H2/H3/H8, d3 K1/K2) field-only paragra
     const docx = await buildSectionsDocx([{ body }], {});
     const res = await exportCleanDocxToPdf(docx, { timestamp: FIXED_TIMESTAMP });
     assert.equal(res.ok, true, `${label}: expected ok=true, got ${!res.ok ? `${res.code}: ${res.reason}` : 'ok'}`);
+  }
+});
+
+test('a live clock field with a long cache cannot absorb a missing literal paragraph', async () => {
+  for (const kind of ['DATE', 'TIME']) {
+    const field = FLD(kind, 'Wartość zapisana w edytorze przed ponownym przeliczeniem pola daty lub czasu.');
+    const docx = await buildSectionsDocx([{ body: field + FILL(2) }], {});
+    const short = await buildSectionsDocx([{ body: field + FILL(1) }], {});
+    const options = { timestamp: FIXED_TIMESTAMP };
+    assert.equal((await exportCleanDocxToPdf(docx, options)).ok, true);
+    const check = await verifyPdfExport(docx, await renderPdfBytes(short), { unencodable: [], unsupported: [] }, options);
+    assert.equal(check.ok, false);
+    assert.equal(check.code, 'incomplete_text');
+    assert.match(check.reason, /F1 Akapit/);
   }
 });
 

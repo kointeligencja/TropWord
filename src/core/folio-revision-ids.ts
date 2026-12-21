@@ -1,9 +1,7 @@
 /**
- * R2f (item 1): folio numbers tracked revisions again after an operation (by their order in the document), so the
- * w:id of a revision a proposal made can become the w:id of another proposal's revision. After every folio operation
- * the session gives each revision that was already there its earlier w:id back (matched by kind, text, paragraph and
- * author) and every new revision an id never used before in this session. A revision's w:id is then stable across
- * operations and, being in the file, across a reopen.
+ * Folio reserves revision ids across batches; the host passes earlier ids back on reopen.
+ * Validate the saved identities before trusting them. Reconciliation is still needed for structural
+ * changes such as a paragraph join or an insertion shortened by accepting a nested deletion.
  */
 
 export interface RevisionSignature {
@@ -60,6 +58,21 @@ export function stableRevisionIds(
   decision?: ShortenedInDecision,
   remapped?: Shortened[],
 ): Map<number, number> | null {
+  // A proposal can add fresh ids and a decision can remove old ones. If both happen in one step,
+  // an apparent addition could be a surviving revision under a new id. Reconcile those cases below.
+  const previous = new Map(before.map((revision) => [revision.id, revision]));
+  const seen = new Set<number>();
+  let retained = 0;
+  const stable = previous.size === before.length && after.every((revision) => {
+    if (seen.has(revision.id)) return false;
+    seen.add(revision.id);
+    const old = previous.get(revision.id);
+    if (!old) return !used.has(revision.id);
+    retained += 1;
+    return signature(old) === signature(revision);
+  });
+  if (stable && (retained === after.length || (!decision && retained === before.length))) return null;
+
   const map = new Map<number, number>();
   const taken = new Set<number>();
   const free = [...before];
@@ -97,9 +110,12 @@ export function stableRevisionIds(
       claim(revision, index);
     } else unmatched.push(revision);
   }
-  let next = Math.max(0, ...used, ...before.map((r) => r.id), ...after.map((r) => r.id));
+  let next = 0;
+  for (const id of used) next = Math.max(next, id);
+  for (const id of previous.keys()) next = Math.max(next, id);
+  for (const { id } of after) next = Math.max(next, id);
   for (const revision of unmatched) {
-    if (!used.has(revision.id) && !taken.has(revision.id) && !before.some((old) => old.id === revision.id)) {
+    if (!used.has(revision.id) && !taken.has(revision.id) && !previous.has(revision.id)) {
       map.set(revision.id, revision.id);
       taken.add(revision.id);
     } else {

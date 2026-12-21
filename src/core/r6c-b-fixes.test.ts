@@ -3,6 +3,7 @@
  * Every reproduce test is written against the existing `daa5108` exports so it fails on assertions
  * (never on an import error) before the R6c-B fixes are applied.
  */
+import { withFixedBodyEdge } from '../../tests/helpers/pdf-warning-fixture';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -155,7 +156,7 @@ test('R6c-B2 (g3) Guard 3 must detect overlap when a single header paragraph wra
   const wrappedHeader = await editPart(base, 'word/header2.xml', (x) =>
     x.replace('</w:hdr>', `<w:p><w:r><w:t>${longText}</w:t></w:r></w:p></w:hdr>`),
   );
-  const resWrapped = await exportCleanDocxToPdf(wrappedHeader, { timestamp: FIXED_TIMESTAMP });
+  const resWrapped = await exportCleanDocxToPdf(await withFixedBodyEdge(wrappedHeader, 'top'), { timestamp: FIXED_TIMESTAMP });
   assert.equal(resWrapped.ok, false, 'Wrapped tall header overlapping body must warn');
   assert.equal(resWrapped.code, 'layout_warnings');
   assert.deepEqual(resWrapped.overlapPages, [1]);
@@ -169,7 +170,7 @@ test('R6c-B2 (g3) Guard 3 must detect overlap when a single header paragraph wra
   const brHeader = await editPart(base, 'word/header2.xml', (x) =>
     x.replace('</w:hdr>', `<w:p><w:r>${brs}</w:r></w:p></w:hdr>`),
   );
-  const resBr = await exportCleanDocxToPdf(brHeader, { timestamp: FIXED_TIMESTAMP });
+  const resBr = await exportCleanDocxToPdf(await withFixedBodyEdge(brHeader, 'top'), { timestamp: FIXED_TIMESTAMP });
   assert.equal(resBr.ok, false, 'Header with <w:br/> overlapping body must warn');
   assert.equal(resBr.code, 'layout_warnings');
   assert.deepEqual(resBr.overlapPages, [1]);
@@ -240,12 +241,12 @@ test('R6c-B5 unsupported-element warning must use Polish descriptions instead of
 });
 
 test('R6c-B6 paragraph consisting only of unencodable characters is named in the glyph warning', async () => {
-  const docx = await makeSyntheticDocx(['Pierwszy akapit zwykły.', '∑', 'Trzeci akapit zwykły.']);
+  const docx = await makeSyntheticDocx(['Pierwszy akapit zwykły.', 'ა', 'Trzeci akapit zwykły.']);
   const res = await exportCleanDocxToPdf(docx, { timestamp: FIXED_TIMESTAMP });
   assert.equal(res.ok, false);
   assert.equal(res.code, 'glyph_warnings');
   assert.equal(
     res.reason,
-    'Ostrzeżenie: czcionki PDF nie obsługują znaku „∑” (U+2211) (w PDF zostanie zastąpiony symbolem zastępczym; dotyczy całego akapitu „∑”). Potwierdź zapis mimo to, aby utworzyć plik PDF.',
+    'Ostrzeżenie: czcionki PDF nie obsługują znaku „ა” (U+10D0) (w PDF zostanie zastąpiony symbolem zastępczym; dotyczy całego akapitu „ა”). Potwierdź zapis mimo to, aby utworzyć plik PDF.',
   );
 });

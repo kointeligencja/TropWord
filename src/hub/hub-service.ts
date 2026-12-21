@@ -3736,7 +3736,7 @@ export class LexDocxHubService {
       info.clean = [message, ...info.clean];
       if (info.redlineWithComments) info.redlineWithComments = [message, ...info.redlineWithComments];
     }
-    // R-PDF-F (additive): detect fonts outside the 8 bundled @stll/folio-fonts families so both UI and MCP can warn before PDF export.
+    // R-PDF-F (additive): detect fonts outside the bundled @stll/folio-fonts families so both UI and MCP can warn before PDF export.
     try {
       const missingFonts = await detectMissingPdfFonts(session.lastGoodBytes);
       if (missingFonts.length > 0) {
@@ -4777,7 +4777,7 @@ export class LexDocxHubService {
         ...(snapshot.clientExportBlockersWithComments ? { clientExportBlockersWithComments: snapshot.clientExportBlockersWithComments } : {}),
         // R4g B4 (additive): the hidden text of the package, when there is any.
         ...(snapshot.hiddenText ? { hiddenText: snapshot.hiddenText } : {}),
-        // R-PDF-F (additive): fonts used in the document that are outside the 8 bundled @stll/folio-fonts families (for PDF warnings).
+        // R-PDF-F (additive): fonts used in the document that are outside the bundled @stll/folio-fonts families (for PDF warnings).
         ...(snapshot.missingFonts && snapshot.missingFonts.length > 0 ? { missingFonts: snapshot.missingFonts } : {}),
         // R4i (additive): marks "internal" whose comment is not in the file.
         ...(snapshot.lostInternalMarks ? { lostInternalMarks: snapshot.lostInternalMarks } : {}),
