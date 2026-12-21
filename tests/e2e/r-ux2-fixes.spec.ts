@@ -328,16 +328,20 @@ test('R-UX2 #6 + QA-Grok P1-3/P1-4: McpConnectModal shows live hub port, real bi
 
     await dialog.getByRole('button', { name: /Konfiguracja: Claude Desktop/ }).click();
     const preBlocks = dialog.locator('pre');
-    await expect(preBlocks).toHaveCount(3);
+    await expect(preBlocks).toHaveCount(4);
     const texts = await preBlocks.allTextContents();
     for (const block of texts) {
       expect(block).not.toContain('npx');
       expect(block).toContain('bin/lex-docx-mcp.mjs');
       expect(block).not.toContain('<ścieżka-do-TropWord>');
       expect(block).toContain(String(hub.port));
-      expect(block).toContain('--no-open');
       expect(block).toContain('node');
     }
+    for (const mcpBlock of texts.slice(0, 3)) {
+      expect(mcpBlock).toContain('--no-open');
+    }
+    expect(texts[3]).toContain('--claude-stop-hook');
+    expect(texts[3]).toContain('"asyncRewake": true');
   } finally {
     await hub.stop();
   }
