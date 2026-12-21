@@ -32,6 +32,9 @@ import {
   type McpOptions,
 } from './hub-connection';
 
+import { withDesktopWindow } from './desktop-window';
+import { inProcessHubLauncher } from './hub-launcher';
+
 type HubToolCaller = (tool: string, args: Record<string, unknown>) => Promise<unknown>;
 
 const verificationSchema = z.object({
@@ -420,7 +423,10 @@ async function main() {
     }
     return hub;
   };
-  const callHubTool = createHubToolCaller({ resolveHub: resolveHubWithAutoT3 });
+  const callHub = createHubToolCaller({ resolveHub: resolveHubWithAutoT3 });
+  const callHubTool = inProcessHubLauncher() && !options.noOpen
+    ? withDesktopWindow(callHub, { resolveHub: resolveHubWithAutoT3 })
+    : callHub;
   if (options.claudeStopHook) {
     await claudeStopHook(options);
     return;

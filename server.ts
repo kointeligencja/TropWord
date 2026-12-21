@@ -142,7 +142,9 @@ export async function createServer({
   installAuthLoopbackGuard(app);
 
   const mcpBinPath = path.join(packageRoot, 'bin', 'lex-docx-mcp.mjs');
+  let liveSync: ReturnType<typeof attachLiveSync> | undefined;
   const routeContext: ServerRouteContext = {
+    connectedWindows: () => liveSync?.connectedCount() ?? 0,
     app, hub, requireAuth, withStateStamp, defaultAuthor: DEFAULT_AUTHOR, sessionToken, getPort: () => PORT, mcpBinPath, launchUrl, sessions, isAllowedOrigin,
   };
   registerAuthRoutes(routeContext);
@@ -264,7 +266,7 @@ export async function createServer({
   app.use(apiErrorHandler);
 
   // WebSocket live sync: /ws upgrade auth, subscriptions, broadcast, R3 flush gate, R3o S5 session expiry.
-  const liveSync = attachLiveSync({
+  liveSync = attachLiveSync({
     server, hub, sessions, isAllowedHost, isAllowedOrigin, editorFlushTimeoutMs,
     viteWsPath: vite ? viteWsPath : undefined,
   });
@@ -285,18 +287,19 @@ export async function createServer({
     issueLaunchToken,
     launchUrl,
     close: async () => {
-      liveSync.detachFlushGate();
+      liveSync?.detachFlushGate();
       await hub.close();
-      liveSync.terminateClients();
+      liveSync?.terminateClients();
       await vite?.close();
       await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
-      liveSync.close();
+      liveSync?.close();
     },
   };
 }
 
-async function startServer() {
-  const cli = parseCliArgs(process.argv.slice(2));
+/** Starts the Hub with command-line arguments: its own process (`runHubCli`) or inside the desktop bundle. */
+export async function startServer(argv = process.argv.slice(2)) {
+  const cli = parseCliArgs(argv);
   const port = cli.port ?? (Number(process.env.PORT) || 3000);
   const host = cli.host || process.env.HOST || '127.0.0.1';
   const workspace = cli.workspace || process.env.LEX_WORKSPACE || path.resolve('workspace-samples');

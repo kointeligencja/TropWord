@@ -1,7 +1,7 @@
 import type express from 'express';
 import type { ServerRouteContext } from './route-context';
 
-export function registerAuthRoutes({ app, hub, requireAuth, sessionToken, getPort, mcpBinPath, launchUrl, sessions, isAllowedOrigin }: ServerRouteContext): void {
+export function registerAuthRoutes({ app, hub, requireAuth, sessionToken, getPort, mcpBinPath, launchUrl, connectedWindows, sessions, isAllowedOrigin }: ServerRouteContext): void {
   const currentAuthor = () => (hub.isAuthorConfigured() ? hub.defaultAuthor : '');
 
   app.post('/api/auth/exchange', (req, res) => {
@@ -55,6 +55,12 @@ export function registerAuthRoutes({ app, hub, requireAuth, sessionToken, getPor
   app.post('/api/auth/launch', requireAuth, (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true, url: launchUrl() });
+  });
+
+  // How many editor windows are connected (the desktop bundle reopens the window when there is none).
+  app.get('/api/windows', requireAuth, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, count: connectedWindows() });
   });
 
   app.get('/api/health', (_req, res) => {

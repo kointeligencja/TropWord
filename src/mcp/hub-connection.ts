@@ -2,6 +2,7 @@
  * Finding (or starting) the local hub for the MCP stdio server, independent of the working directory
  * (BEZ-07). The hub publishes `hub-<port>.json` in a per-user 0700 state directory (see hub/discovery.ts).
  */
+import { inProcessHubLauncher } from './hub-launcher';
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -201,6 +202,14 @@ async function startHub(options: McpOptions, timeoutMs = Number(process.env.LEX_
     const recheck = await findRunningHub(options);
     if (recheck.kind === 'found') return recheck.hub;
     if (recheck.kind === 'mismatch') throw mismatchError(recheck);
+
+    const launchInProcess = inProcessHubLauncher();
+    if (launchInProcess) {
+      await launchInProcess({ workspace: options.workspace!, port: options.port ?? 0, author: options.author });
+      const started = await findRunningHub(options);
+      if (started.kind === 'found') return started.hub;
+      throw new Error('Edytor TropWord uruchomił się, ale nie zgłosił swojego adresu. Uruchom ponownie aplikację AI.');
+    }
 
     const packageRoot = findPackageRoot(import.meta.url);
     const args = [

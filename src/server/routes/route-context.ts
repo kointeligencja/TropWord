@@ -14,6 +14,8 @@ export interface ServerRouteContext {
   getPort: () => number;
   mcpBinPath: string;
   launchUrl: () => string;
+  /** Editor windows connected right now (WebSocket). */
+  connectedWindows: () => number;
   sessions: BrowserSessions;
   isAllowedOrigin: (value: string | undefined) => boolean;
 }

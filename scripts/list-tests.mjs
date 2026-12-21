@@ -23,6 +23,7 @@ export const TEST_GLOBS = [
   'src/core/*.test.ts',
   'src/components/*.test.ts',
   'src/hub/*.test.ts',
+  'src/mcp/*.test.ts',
   'src/server/*.test.ts',
   'tests/engine-gate/*.test.ts',
   'tests/acceptance/*.test.ts',
