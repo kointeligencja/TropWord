@@ -14,7 +14,9 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
+import fs from 'node:fs';
 import { verificationFlagDescription } from '../core/legal-audit';
+import { runClaudeStopHook } from '../hub/claude-stop-hook';
 import {
   createHubToolCaller,
   formatMcpToolResult,
@@ -381,6 +383,26 @@ async function unbindT3Thread(options: McpOptions) {
   console.log(JSON.stringify({ ok: true, port: hub.port, ...out }, null, 2));
 }
 
+/**
+ * Idle-safe Claude Code Stop hook (`--claude-stop-hook`): exits `2` with a compact privacy-safe pointer on
+ * `stderr` when a task batch is dispatched, and `0` silently on timeout, signal, duplicate singleton or when
+ * the Hub is unavailable. Uses synchronous fd 2 writes so the pointer is never truncated at process exit.
+ */
+async function claudeStopHook(options: McpOptions) {
+  const outcome = await runClaudeStopHook({
+    port: options.port,
+    timeoutSec: options.timeoutSec,
+  });
+  if (outcome.stderr) {
+    try {
+      fs.writeSync(2, outcome.stderr.endsWith('\n') ? outcome.stderr : `${outcome.stderr}\n`);
+    } catch {
+      // Nothing more can be done if stderr is closed.
+    }
+  }
+  process.exit(outcome.exitCode);
+}
+
 async function main() {
   const options = parseMcpArgs(process.argv.slice(2));
   let autoBoundT3 = false;
@@ -399,6 +421,10 @@ async function main() {
     return hub;
   };
   const callHubTool = createHubToolCaller({ resolveHub: resolveHubWithAutoT3 });
+  if (options.claudeStopHook) {
+    await claudeStopHook(options);
+    return;
+  }
   for (const arg of options.unknown) console.error(`[lex-docx-mcp] Pominięto nieznany argument: ${arg}`);
   if (options.printUrl) {
     await printUrl(options);

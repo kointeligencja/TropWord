@@ -56,6 +56,9 @@ interface DocTaskState {
   seq: number;
 }
 
+/** Long-poll client kind: legacy `--wait-for-tasks` watchers vs idle-safe Claude Code Stop hooks. */
+export type DispatchWaitClient = 'wait' | 'claude-code';
+
 type ReconcileSnapshot = Pick<DocumentSnapshot, 'anchors' | 'trackedChanges' | 'comments' | 'docRevision'>;
 type ReconcileLedger = Pick<ParagraphIdLedger, 'removed'> | undefined;
 
@@ -97,12 +100,14 @@ export class LawyerTasksStore {
   private readonly waiters = new Set<{
     watcherId?: string;
     docId?: string;
+    client: DispatchWaitClient;
     resolve: (event: TaskDispatchEvent | null) => void;
     cleanup: () => void;
   }>();
   /** Brief reconnect grace window (3 s) for a watcher whose long-poll chunk just timed out so the green dot never flickers. */
   private readonly warmWatchers = new Map<string, { docId?: string; timer: ReturnType<typeof setTimeout> }>();
   private lastReportedListenerCount = 0;
+  private lastReportedClaudeHookCount = 0;
 
   // ------------------------------------------------------------------------------------------------------------------
   // 1A: Live selection (RAM only)
@@ -614,11 +619,24 @@ export class LawyerTasksStore {
     return activeIds.size + anonymous;
   }
 
+  /** Number of live long-poll waiters from `tropword --claude-stop-hook` (`?client=claude-code`). */
+  getClaudeHookListenerCount(docId?: string): number {
+    let count = 0;
+    for (const waiter of this.waiters) {
+      if (waiter.client !== 'claude-code') continue;
+      if (docId && waiter.docId && waiter.docId !== docId) continue;
+      count += 1;
+    }
+    return count;
+  }
+
   private notifyListenerCount(onCountChange?: (count: number) => void): void {
     if (!onCountChange) return;
     const count = this.getListenerCount();
-    if (count !== this.lastReportedListenerCount) {
+    const claudeHookCount = this.getClaudeHookListenerCount();
+    if (count !== this.lastReportedListenerCount || claudeHookCount !== this.lastReportedClaudeHookCount) {
       this.lastReportedListenerCount = count;
+      this.lastReportedClaudeHookCount = claudeHookCount;
       onCountChange(count);
     }
   }
@@ -636,12 +654,15 @@ export class LawyerTasksStore {
     docId?: string;
     afterSeq?: number;
     watcherId?: string;
+    client?: DispatchWaitClient;
     timeoutMs?: number;
     signal?: AbortSignal;
     onCountChange?: (count: number) => void;
   }): Promise<TaskDispatchEvent | null> {
-    const { docId, afterSeq, watcherId, signal, onCountChange } = options;
-    const timeoutMs = Math.max(100, Math.min(options.timeoutMs ?? 25_000, 60_000));
+    const { docId, watcherId, signal, onCountChange } = options;
+    const client: DispatchWaitClient = options.client === 'claude-code' ? 'claude-code' : 'wait';
+    const maxTimeoutMs = client === 'claude-code' ? 3_600_000 : 60_000;
+    const timeoutMs = Math.max(100, Math.min(options.timeoutMs ?? 25_000, maxTimeoutMs));
     const nowMs = Date.now();
 
     // Prune stale recent dispatches (> 60 s old).
@@ -652,10 +673,21 @@ export class LawyerTasksStore {
     // Reconnect clears any prior warm-grace timer for this watcherId.
     this.clearWarmWatcher(watcherId);
 
+    // A `afterSeq` above this Hub's current dispatchSeq comes from before a Hub restart (or is invalid):
+    // reset the baseline to 0 so a re-arming hook is never stalled by the reset sequence numbers.
+    let effectiveAfterSeq = options.afterSeq;
+    if (
+      typeof effectiveAfterSeq === 'number' &&
+      Number.isFinite(effectiveAfterSeq) &&
+      effectiveAfterSeq > this.dispatchSeq
+    ) {
+      effectiveAfterSeq = 0;
+    }
+
     // If a dispatch already occurred after `afterSeq`, deliver it immediately without parking.
-    if (typeof afterSeq === 'number' && Number.isFinite(afterSeq)) {
+    if (typeof effectiveAfterSeq === 'number' && Number.isFinite(effectiveAfterSeq)) {
       const pending = this.recentDispatches.find(
-        (entry) => entry.event.dispatchSeq > afterSeq && (!docId || entry.event.docId === docId),
+        (entry) => entry.event.dispatchSeq > effectiveAfterSeq && (!docId || entry.event.docId === docId),
       );
       if (pending) {
         this.notifyListenerCount(onCountChange);
@@ -697,6 +729,7 @@ export class LawyerTasksStore {
       const entry = {
         watcherId,
         docId,
+        client,
         resolve: (event: TaskDispatchEvent | null) => finish(event, false),
         cleanup: () => finish(null, false),
       };
@@ -738,5 +771,6 @@ export class LawyerTasksStore {
     for (const waiter of [...this.waiters]) waiter.cleanup();
     this.waiters.clear();
     this.lastReportedListenerCount = 0;
+    this.lastReportedClaudeHookCount = 0;
   }
 }

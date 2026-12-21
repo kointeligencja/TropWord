@@ -1502,6 +1502,9 @@ export class LexDocxHubService {
       ...(authorAliasWarnings.length > 0 ? { authorAliasWarnings } : {}),
       ...(confirmedAliases.length > 0 ? { confirmedAuthorAliases: confirmedAliases } : {}),
       ...(lawyerInstructions.length > 0 ? { lawyerInstructions } : {}),
+      assistantListenerCount: this.getTaskListenerCount(),
+      t3ThreadBound: this.t3Bridge.isBound(),
+      claudeHookConnected: this.lawyerTasks.getClaudeHookListenerCount() > 0,
     };
     if (lists === 'none') return snapshot;
     const revision = session.projection.docRevision;
@@ -3058,42 +3061,59 @@ export class LexDocxHubService {
     });
   }
 
-  private emitTaskListenersStatus(waitCountOverride?: number): void {
-    const waitForTasksCount = waitCountOverride ?? this.lawyerTasks.getListenerCount();
-    const target = this.t3Bridge.getTarget();
-    const t3Bound = target !== null;
+  private emitTaskListenersStatus(): void {
     this.emit({
       type: 'tasks:listeners',
-      payload: {
-        count: waitForTasksCount + (t3Bound ? 1 : 0),
-        waitForTasksCount,
-        t3Bound,
-        ...(target ? { t3ThreadId: target.threadId } : {}),
-      },
+      payload: this.getTaskListenersEvent(),
     });
   }
 
-  /** Zadania dla Asystenta: number of ready push targets (`--wait-for-tasks` + bound T3 Code thread). */
+  /** Payload of the `tasks:listeners` WebSocket event (additive: `claudeHookConnected`, `claudeHookListenerCount`). */
+  getTaskListenersEvent(docId?: string): {
+    count: number;
+    waitForTasksCount: number;
+    t3Bound: boolean;
+    t3ThreadId?: string;
+    claudeHookConnected: boolean;
+    claudeHookListenerCount: number;
+  } {
+    const status = this.getTaskListenerStatus(docId);
+    return {
+      count: status.listenerCount,
+      waitForTasksCount: status.waitForTasksCount,
+      t3Bound: status.t3Bound,
+      ...(status.t3ThreadId ? { t3ThreadId: status.t3ThreadId } : {}),
+      claudeHookConnected: status.claudeHookConnected,
+      claudeHookListenerCount: status.claudeHookListenerCount,
+    };
+  }
+
+  /** Zadania dla Asystenta: number of ready push targets (`--wait-for-tasks`/Claude hook waiters + bound T3 Code thread). */
   getTaskListenerCount(docId?: string): number {
     return this.lawyerTasks.getListenerCount(docId) + (this.t3Bridge.isBound() ? 1 : 0);
   }
 
-  /** Zadania dla Asystenta: detailed push-channel status (waiters + idle-safe T3 Code thread). */
+  /** Zadania dla Asystenta: detailed push-channel status (waiters + Claude Code hook + idle-safe T3 Code thread). */
   getTaskListenerStatus(docId?: string): {
     listenerCount: number;
     waitForTasksCount: number;
     t3Bound: boolean;
     t3ThreadId?: string;
+    claudeHookConnected: boolean;
+    claudeHookListenerCount: number;
     lastDispatchSeq: number;
   } {
     const waitForTasksCount = this.lawyerTasks.getListenerCount(docId);
     const target = this.t3Bridge.getTarget();
     const t3Bound = target !== null;
+    const claudeHookListenerCount = this.lawyerTasks.getClaudeHookListenerCount(docId);
     return {
       listenerCount: waitForTasksCount + (t3Bound ? 1 : 0),
       waitForTasksCount,
       t3Bound,
       ...(target ? { t3ThreadId: target.threadId } : {}),
+      claudeHookConnected: claudeHookListenerCount > 0,
+      claudeHookListenerCount,
       lastDispatchSeq: this.lawyerTasks.getLastDispatchSeq(),
     };
   }
@@ -3130,14 +3150,15 @@ export class LexDocxHubService {
     docId?: string;
     afterSeq?: number;
     watcherId?: string;
+    client?: 'wait' | 'claude-code';
     timeoutMs?: number;
     signal?: AbortSignal;
   }): Promise<import('../core/types').TaskDispatchEvent | null> {
     if (this.closed) return Promise.resolve(null);
     return this.lawyerTasks.waitForDispatch({
       ...options,
-      onCountChange: (count) => {
-        this.emitTaskListenersStatus(count);
+      onCountChange: () => {
+        this.emitTaskListenersStatus();
       },
     });
   }
@@ -3184,8 +3205,8 @@ export class LexDocxHubService {
             tasks: openTasks,
             ...(selection ? { selection } : {}),
           },
-          (count) => {
-            this.emitTaskListenersStatus(count);
+          () => {
+            this.emitTaskListenersStatus();
           },
         );
         let deliveredCount = waitDeliveredCount;

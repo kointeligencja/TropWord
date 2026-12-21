@@ -20,6 +20,8 @@ export interface McpOptions {
   waitForTasks: boolean;
   bindT3?: boolean;
   unbindT3?: boolean;
+  claudeStopHook?: boolean;
+  timeoutSec?: number;
   t3ThreadId?: string;
   t3CliPath?: string;
   docId?: string;
@@ -27,9 +29,9 @@ export interface McpOptions {
   unknown: string[];
 }
 
-const VALUE_FLAGS = new Set(['--workspace', '--port', '--author', '--doc', '--after-seq', '--t3-thread', '--t3-cli']);
+const VALUE_FLAGS = new Set(['--workspace', '--port', '--author', '--doc', '--after-seq', '--t3-thread', '--t3-cli', '--timeout']);
 
-/** Parses `--workspace`, `--port`, `--author`, `--no-open`, `--print-url`, `--wait-for-tasks`, `--bind-t3`, `--unbind-t3`, `--t3-thread`, `--t3-cli`, `--doc`, `--after-seq`. */
+/** Parses `--workspace`, `--port`, `--author`, `--no-open`, `--print-url`, `--wait-for-tasks`, `--bind-t3`, `--unbind-t3`, `--claude-stop-hook`, `--timeout`, `--t3-thread`, `--t3-cli`, `--doc`, `--after-seq`. */
 export function parseMcpArgs(argv: string[], cwd = process.cwd()): McpOptions {
   const options: McpOptions = { noOpen: false, printUrl: false, waitForTasks: false, unknown: [] };
   for (let i = 0; i < argv.length; i++) {
@@ -45,6 +47,7 @@ export function parseMcpArgs(argv: string[], cwd = process.cwd()): McpOptions {
     else if (flag === '--wait-for-tasks') options.waitForTasks = true;
     else if (flag === '--bind-t3') options.bindT3 = true;
     else if (flag === '--unbind-t3') options.unbindT3 = true;
+    else if (flag === '--claude-stop-hook') options.claudeStopHook = true;
     else if (VALUE_FLAGS.has(flag)) {
       if (value === undefined) {
         value = argv[i + 1];
@@ -75,6 +78,12 @@ export function parseMcpArgs(argv: string[], cwd = process.cwd()): McpOptions {
           throw new Error(`Nieprawidłowy numer sekwencji --after-seq „${value}” (oczekiwano liczby całkowitej >= 0).`);
         }
         options.afterSeq = seq;
+      } else if (flag === '--timeout') {
+        const sec = Number(value);
+        if (!Number.isFinite(sec) || sec <= 0) {
+          throw new Error(`Nieprawidłowa wartość --timeout „${value}” (oczekiwano liczby sekund > 0).`);
+        }
+        options.timeoutSec = sec;
       } else {
         options.author = value;
       }

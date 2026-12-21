@@ -186,7 +186,7 @@ export function attachLiveSync({
     windowIds.set(ws, windowId);
     watchSessionExpiry(ws, req);
     broadcast({ type: 'clients:count', payload: { count: connectedBrowsers.size } } as { docId?: string });
-    send(ws, { type: 'tasks:listeners', payload: { count: hub.getTaskListenerCount() } });
+    send(ws, { type: 'tasks:listeners', payload: hub.getTaskListenersEvent() });
 
     ws.on('message', (raw) => {
       let message: { type?: unknown; docId?: unknown; flush?: unknown; slimModel?: unknown; slimSnapshot?: unknown; flushId?: unknown; pendingParaIds?: unknown; pendingUnknown?: unknown; caretParaId?: unknown; selection?: unknown };

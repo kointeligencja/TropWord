@@ -456,6 +456,12 @@ export interface DocumentSnapshot {
    * Hub RAM + X.asystent.session.json only; never written to any .docx/.pdf. Kept on slim snapshots too (tiny). Absent when empty.
    */
   lawyerInstructions?: LawyerInstructionView[];
+  /** Zadania dla Asystenta (additive): active push targets (`--wait-for-tasks` + Claude Code hook waiters + bound T3 thread). */
+  assistantListenerCount?: number;
+  /** Zadania dla Asystenta (additive): true when a local T3 Code thread is bound (`--bind-t3`). */
+  t3ThreadBound?: boolean;
+  /** Zadania dla Asystenta (additive): true while a Claude Code Stop hook (`--claude-stop-hook`) is armed on the Hub. */
+  claudeHookConnected?: boolean;
   comments: CommentThread[];
 }
 

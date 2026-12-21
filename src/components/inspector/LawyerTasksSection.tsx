@@ -43,10 +43,12 @@ export interface LawyerTasksSectionProps {
   tasks: readonly LawyerInstructionView[];
   composerTarget: TaskComposerTarget | null;
   hasCurrentSelection: boolean;
-  /** Number of active push targets (`--wait-for-tasks` watchers + bound T3 Code thread). */
+  /** Number of active push targets (`--wait-for-tasks`/Claude hook waiters + bound T3 Code thread). */
   assistantListenerCount?: number;
   /** True when a local T3 Code thread is bound for idle-safe `t3 thread send` wakeups. */
   t3ThreadBound?: boolean;
+  /** True while a Claude Code CLI Stop hook (`tropword --claude-stop-hook`) is armed on the Hub. */
+  claudeHookConnected?: boolean;
   onUnbindT3Thread?: () => Promise<void>;
   /** When true and a push target is ready, submitting a new task immediately dispatches it to the Assistant. */
   autoSendTasks?: boolean;
@@ -86,6 +88,7 @@ export function LawyerTasksSection({
   hasCurrentSelection,
   assistantListenerCount = 0,
   t3ThreadBound = false,
+  claudeHookConnected = false,
   onUnbindT3Thread,
   autoSendTasks = false,
   onToggleAutoSend,
@@ -168,7 +171,17 @@ export function LawyerTasksSection({
   const openTasks = tasks.filter((task) => task.status === 'open');
   const proposedTasks = tasks.filter((task) => task.status === 'proposed');
   const doneTasks = tasks.filter((task) => task.status === 'done');
-  const hasListener = assistantListenerCount > 0;
+  const hasListener = assistantListenerCount > 0 || t3ThreadBound || claudeHookConnected;
+  const listenerLabel =
+    t3ThreadBound && claudeHookConnected
+      ? 'Połączono z T3 Code i Claude Code'
+      : t3ThreadBound
+        ? 'Połączono z T3 Code'
+        : claudeHookConnected
+          ? 'Połączono z Claude Code'
+          : hasListener
+            ? 'Asystent nasłuchuje'
+            : 'Brak nasłuchu w czacie';
 
   const listenerBar = (
     <div
@@ -179,12 +192,17 @@ export function LawyerTasksSection({
         data-testid="lawyer-tasks-listener-status"
         data-listening={hasListener ? 'true' : 'false'}
         data-t3-bound={t3ThreadBound ? 'true' : 'false'}
+        data-claude-hook={claudeHookConnected ? 'true' : 'false'}
         title={
-          t3ThreadBound
-            ? 'Podpięto rozmowę T3 Code (t3 thread send). Czat pozostaje wolny bez przycisku Stop, a kliknięcie „Wyślij” automatycznie rozpocznie nową turę Asystenta.'
-            : hasListener
-              ? 'Asystent AI nasłuchuje na Twoje zadania (tropword --wait-for-tasks). Kliknij „Wyślij do Asystenta” lub naciśnij ⌘⇧↵.'
-              : 'Żaden czat nie jest podpięty. W T3 Code poproś o „podepnij rozmowę” (tropword --bind-t3 — czat zostaje wolny), w innym narzędziu użyj „Kopiuj dla Asystenta” albo tropword --wait-for-tasks.'
+          t3ThreadBound && claudeHookConnected
+            ? 'Podpięto rozmowę T3 Code (t3 thread send) i hook Stop Claude Code (tropword --claude-stop-hook). Czat pozostaje wolny, a kliknięcie „Wyślij” automatycznie wybudzi Asystenta.'
+            : t3ThreadBound
+              ? 'Podpięto rozmowę T3 Code (t3 thread send). Czat pozostaje wolny bez przycisku Stop, a kliknięcie „Wyślij” automatycznie rozpocznie nową turę Asystenta.'
+              : claudeHookConnected
+                ? 'Podpięto hook Stop Claude Code (tropword --claude-stop-hook). Czat pozostaje wolny, a kliknięcie „Wyślij” automatycznie wybudzi Asystenta.'
+                : hasListener
+                  ? 'Asystent AI nasłuchuje na Twoje zadania (tropword --wait-for-tasks). Kliknij „Wyślij do Asystenta” lub naciśnij ⌘⇧↵.'
+                  : 'Żaden czat nie jest podpięty. W T3 Code poproś o „podepnij rozmowę” (tropword --bind-t3), w Claude Code użyj hooka Stop (tropword --claude-stop-hook), w innym narzędziu „Kopiuj dla Asystenta” albo tropword --wait-for-tasks.'
         }
         className="inline-flex items-center gap-1.5 min-w-0"
       >
@@ -194,7 +212,7 @@ export function LawyerTasksSection({
           aria-hidden="true"
         />
         <span className={hasListener ? 'text-heading font-medium truncate' : 'truncate'}>
-          {t3ThreadBound ? 'Połączono z T3 Code' : hasListener ? 'Asystent nasłuchuje' : 'Brak nasłuchu w czacie'}
+          {listenerLabel}
         </span>
       </span>
       <div className="inline-flex items-center gap-2 shrink-0">
@@ -226,7 +244,7 @@ export function LawyerTasksSection({
   );
 
   if (tasks.length === 0 && !composerTarget) {
-    if (!t3ThreadBound) return null;
+    if (!t3ThreadBound && !claudeHookConnected) return null;
     return (
       <div data-testid="lawyer-tasks-t3-bar" data-tw-task-ui="true">
         {listenerBar}

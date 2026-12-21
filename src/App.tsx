@@ -210,6 +210,7 @@ export default function App() {
   const [autoSendTasks, setAutoSendTasks] = useState<boolean>(readAutoSendTasksPref);
   const [assistantListenerCount, setAssistantListenerCount] = useState(0);
   const [t3ThreadBound, setT3ThreadBound] = useState(false);
+  const [claudeHookConnected, setClaudeHookConnected] = useState(false);
   const [hasCurrentSelection, setHasCurrentSelection] = useState(false);
   const [composerTarget, setComposerTarget] = useState<TaskComposerTarget | null>(null);
   const confirmDiscardComposerDraftRef = useRef<(() => boolean) | null>(null);
@@ -506,12 +507,15 @@ export default function App() {
           );
         }
       } else if (event.type === 'tasks:listeners') {
-        const p = event.payload as { count?: unknown; t3Bound?: unknown } | null;
+        const p = event.payload as { count?: unknown; t3Bound?: unknown; claudeHookConnected?: unknown } | null;
         if (p && typeof p.count === 'number' && Number.isFinite(p.count)) {
           setAssistantListenerCount(Math.max(0, Math.trunc(p.count)));
         }
         if (p && typeof p.t3Bound === 'boolean') {
           setT3ThreadBound(p.t3Bound);
+        }
+        if (p && typeof p.claudeHookConnected === 'boolean') {
+          setClaudeHookConnected(p.claudeHookConnected);
         }
       } else if (event.type === 'audit:report') {
         setAudit(event.payload as LegalAuditReport);
@@ -556,6 +560,7 @@ export default function App() {
         if (!active) return;
         setAssistantListenerCount(listeners.listenerCount);
         setT3ThreadBound(listeners.t3Bound);
+        setClaudeHookConnected(listeners.claudeHookConnected);
         setWorkspaceFiles(ws.files);
         setRedlineFiles(ws.redlineFiles ?? []);
 
@@ -1613,7 +1618,7 @@ export default function App() {
         notify(`Wysłano zadania dla Asystenta (${out.taskCount}) — Asystent właśnie nad nimi pracuje.`);
       } else {
         notify(
-          `Zadania (${out.taskCount}) są gotowe, ale żaden czat nie jest podpięty — użyj „Kopiuj dla Asystenta” albo podepnij rozmowę T3 Code.`,
+          `Zadania (${out.taskCount}) są gotowe, ale żaden czat nie jest podpięty — użyj „Kopiuj dla Asystenta” albo podepnij rozmowę T3 Code / hook Claude Code.`,
           'info',
         );
       }
@@ -1706,6 +1711,7 @@ export default function App() {
       hasCurrentSelection,
       assistantListenerCount,
       t3ThreadBound,
+      claudeHookConnected,
       onUnbindT3Thread: handleUnbindT3Thread,
       autoSendTasks,
       onToggleAutoSend: handleToggleAutoSendTasks,
@@ -1728,6 +1734,7 @@ export default function App() {
       hasCurrentSelection,
       assistantListenerCount,
       t3ThreadBound,
+      claudeHookConnected,
       handleUnbindT3Thread,
       autoSendTasks,
       handleToggleAutoSendTasks,

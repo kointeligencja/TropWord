@@ -15,7 +15,7 @@ Lokalne, w 100% offline narzędzie open-source (dawna nazwa robocza: *LexDocx*) 
 - **100% offline, bez kluczy API:** lokalne fonty (`@stll/folio-fonts`, `@fontsource/source-serif-4`) i moduły WebAssembly (`@stll/folio-core`, `@stll/docx-core`, `docxodus`), zero telemetrii, zero wbudowanego czatu AI.
 - **Oryginał tylko do odczytu:** plik klienta (`X.docx`) nigdy nie jest nadpisywany; zapisy robocze trafiają atomowo do `X.asystent.docx` + `X.asystent.session.json`.
 - **Nowy dokument i TropWord Legal Design v0:** tworzenie czystych plików `.docx` od zera bezpośrednio w oknie (**Nowy dokument** / `⌘K`) z 4 szablonów (*Umowa B2B — Light Legal Design*, *Umowa B2B — Classic-Clean*, *Pismo / Wezwanie*, *Pusty dokument*) i 3 profilami czcionek dobranymi bez ostrzeżeń przy eksporcie PDF (`Calibri 11 pt`, `Cambria 11 pt`, `Times New Roman 12 pt`). Dla istniejących umów TropWord nigdy nie narzuca swojego szablonu — zachowuje styl, sekcje i marginesy otwartego dokumentu.
-- **Zadania dla Asystenta (z kartki A4, gotowe pod dyktowanie i z wybudzaniem agenta):** zaznacz fragment na kartce → pływająca pigułka **„Zleć Asystentowi”** (albo PPM / **`⌘⇧.`** / `⌘K`), wpisz lub podyktuj instrukcję (`Enter` = nowa linia, `⌘↵` = dodaj, `⌘⇧↵` = wyślij pojedyncze zadanie). Bieżące zaznaczenie (RAM Huba) i kolejka zadań (`#1`, `#2` na prawym marginesie, zapisane wyłącznie w `X.asystent.session.json`) są odczytywane przez asystenta w `inspect_document` i wiązane z propozycjami przez `instructionIds`, a przycisk **„Wyślij do Asystenta”** (z opcjonalnym **„Wysyłaj od razu”**) w T3 Code uruchamia nową turę w bezczynnym wątku przez lokalne `t3 thread send` (`tropword --bind-t3` — bez przycisku Stop w czacie), a w innych klientach budzi opcjonalny nasłuch `tropword --wait-for-tasks` — **nigdy nie są komentarzami Worda i nigdy nie trafiają do żadnego `.docx` ani `.pdf`**.
+- **Zadania dla Asystenta (z kartki A4, gotowe pod dyktowanie i z wybudzaniem agenta):** zaznacz fragment na kartce → pływająca pigułka **„Zleć Asystentowi”** (albo PPM / **`⌘⇧.`** / `⌘K`), wpisz lub podyktuj instrukcję (`Enter` = nowa linia, `⌘↵` = dodaj, `⌘⇧↵` = wyślij pojedyncze zadanie). Bieżące zaznaczenie (RAM Huba) i kolejka zadań (`#1`, `#2` na prawym marginesie, zapisane wyłącznie w `X.asystent.session.json`) są odczytywane przez asystenta w `inspect_document` i wiązane z propozycjami przez `instructionIds`, a przycisk **„Wyślij do Asystenta”** (z opcjonalnym **„Wysyłaj od razu”**) w T3 Code uruchamia nową turę w bezczynnym wątku przez lokalne `t3 thread send` (`tropword --bind-t3` — bez przycisku Stop w czacie), w **Claude Code (CLI)** wybudza bezczynną sesję hookiem `Stop` (`tropword --claude-stop-hook` z `"asyncRewake": true`, status **„Połączono z Claude Code”**), a w innych klientach budzi opcjonalny nasłuch `tropword --wait-for-tasks` — **nigdy nie są komentarzami Worda i nigdy nie trafiają do żadnego `.docx` ani `.pdf`**.
 - **Szybka recenzja i ochrona zmian drugiej strony:** dwukierunkowa synchronizacja karta ↔ kartka A4 (`J`/`K`/`A`/`R`, `Esc`), grupowanie zmian w obrębie akapitu i zwijanie czysto technicznych zmian, pełne **Przyjmij / Odrzuć** również w nagłówkach, stopkach i przypisach, ochrona cudzych zmian bajt po bajcie oraz pasywny strażnik wykrywający równoległe edycje w MS Word, WordCraft lub LibreOffice.
 - **Porównywanie wersji i podgląd `.redline.docx`:** wbudowane porównywanie dwóch wersji umowy z bezpiecznym podglądem tylko do odczytu.
 - **Deterministyczny audyt prawniczy (bez AI):** definicje Wielką Literą (z polską odmianą), odesłania (`§`, `Załącznik`), detektor cytowań (`do sprawdzenia`), kontrole przed wysłaniem (placeholdery, znaki emoji, znaki `U+200B`/bidi, role stron, pary pojęć mylących, hiperłącza, ukryty tekst) oraz polska typografia dopasowana do trybu pracy (**Recenzja umowy** vs **Własny projekt**).
@@ -59,6 +59,7 @@ Serwer działa uruchomiony z **dowolnego katalogu**, sam odnajduje działający 
 | `--print-url` | wypisuje świeży jednorazowy adres przeglądarki działającego huba i kończy |
 | `--bind-t3` / `--unbind-t3` | jednorazowo podpina (lub odpina) bieżący wątek T3 Code (`T3CODE_THREAD_ID` / `--t3-thread`, `T3CODE_CLI_PATH` / `--t3-cli`) do Huba, aby przycisk **„Wyślij do Asystenta”** uruchamiał nową turę przez `t3 thread send` bez blokowania czatu |
 | `--wait-for-tasks` | opcjonalny nasłuch w tle (0 CPU/tokenów podczas czekania) dla klientów bez `t3 thread send`; kończy z JSON-em zadań na `stdout` (opcjonalnie `--doc <docId>`, `--after-seq <n>`) |
+| `--claude-stop-hook` | hook `Stop` dla **Claude Code (CLI)** (z `"async": true`, `"asyncRewake": true`): czeka w tle na „Wyślij do Asystenta” i wybudza bezczynną sesję kodem `2` z krótkim wskaźnikiem na `stderr` (bez treści zadań; `--port <n>`, `--timeout <sekundy>`, domyślnie 1740 s = 29 min) |
 
 Polecenie: `node /sciezka/do/TropWord/bin/lex-docx-mcp.mjs …` (po `npm link` w katalogu projektu dostępne są polecenia `tropword …` oraz zgodny wstecznie alias `lex-docx-mcp …`).
 
@@ -92,6 +93,30 @@ Wszystkie wątki podpinają się do jednego huba przez plik tokenu `0600` w `~/.
 ```bash
 node /sciezka/do/TropWord/bin/lex-docx-mcp.mjs --workspace "/sciezka/do/spraw" --port 43123 --no-open --author "r.pr. Jan Kowalski"
 ```
+W **T3 Code** (dowolny model, w tym Codex i Claude) jednorazowe `tropword --bind-t3` podłącza bieżący wątek i wybudza go przez `t3 thread send` bez blokowania czatu.
+
+### Claude Code (CLI) — bezblokadowe wybudzanie (`Stop` + `asyncRewake`)
+W **Claude Code (CLI)** dodaj do `.claude/settings.json` hook `Stop` z `"async": true` i `"asyncRewake": true`. Po każdym zakończonym przebiegu hook czeka bezczynnie (0 CPU/tokenów) i budzi sesję dopiero po kliknięciu **„Wyślij do Asystenta”**:
+```json
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"/sciezka/do/TropWord/bin/lex-docx-mcp.mjs\" --claude-stop-hook --port 43123 --timeout 1740",
+            "timeout": 1800,
+            "async": true,
+            "asyncRewake": true
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+Gotowy fragment z rzeczywistą ścieżką i portem działającego Huba jest też w **`⋯` → Połączenie z asystentem → Konfiguracja** (sekcja **Claude Code (CLI)**). **Claude Desktop** i **Codex App** korzystają z pełnego MCP oraz przycisku **„Kopiuj dla Asystenta”**.
 
 ## Silnik i testy
 Hub ma jeden silnik i jedno okno: **folio** (`@stll/folio-core`, `@stll/folio-react`). Starszy silnik `ooxml` i starsze okno `sheet` zostały **usunięte** (decyzja właściciela D16 z 2026-12-14); flagi `LEXDOCX_ENGINE` i `LEXDOCX_UI` już nie istnieją.
@@ -155,11 +180,12 @@ node /path/to/TropWord/bin/lex-docx-mcp.mjs --workspace "/path/to/cases" --port 
 | `--demo` | seed an **empty** workspace with three synthetic sample contracts (`LEX_DEMO=1`) |
 | `--bind-t3` / `--unbind-t3` | one-shot bind (or unbind) of the current T3 Code thread (`T3CODE_THREAD_ID` / `--t3-thread`, `T3CODE_CLI_PATH` / `--t3-cli`) so **Send to Assistant** starts a new turn via local `t3 thread send` without blocking the chat |
 | `--wait-for-tasks` | optional background listener (0 CPU / 0 tokens while waiting) for clients without `t3 thread send`; exits with the task JSON on stdout (optional `--doc <docId>`, `--after-seq <n>`) |
+| `--claude-stop-hook` | **Claude Code (CLI)** `Stop` hook (`"async": true`, `"asyncRewake": true`): waits in the background for **Send to Assistant** and wakes the idle session with exit code `2` and a compact privacy-safe pointer on `stderr` (no task text; `--port <n>`, `--timeout <sec>`, default 1740 s = 29 min) |
 
 The 9 MCP tools, in stable order: `open_document`, `inspect_document`, `propose_edit`, `propose_insert_paragraph`, `propose_comment`, `propose_batch` (atomic batch of up to 50 independent steps in one write), `run_legal_audit`, `apply_typography`, `save_working_copy`. `propose_*` tools accept stable paragraph ids `stableId` (`pid_…`) as well as positional anchors `p_NNN` / `tbl_…`. Optional `instructionIds` binds a proposal to tasks from the private **Assistant Tasks** queue (returned by `inspect_document` together with the live `lawyerSelection`).
 
 ### Assistant Tasks and Idle-Safe Wakeup
-Select a passage on the A4 canvas, then use the floating **Assign to Assistant** pill, right-click, `⌘⇧.`, or `⌘K`. Tasks stay private in `X.asystent.session.json` and Hub RAM. In **T3 Code**, `tropword --bind-t3` (or `--unbind-t3`) attaches the idle thread; **Send to Assistant** then starts a new turn through local `t3 thread send` with no Stop button and no blocking turn. Other clients can use the optional `--wait-for-tasks` fallback.
+Select a passage on the A4 canvas, then use the floating **Assign to Assistant** pill, right-click, `⌘⇧.`, or `⌘K`. Tasks stay private in `X.asystent.session.json` and Hub RAM. In **T3 Code**, `tropword --bind-t3` (or `--unbind-t3`) attaches the idle thread; **Send to Assistant** then starts a new turn through local `t3 thread send` with no Stop button and no blocking turn. In **Claude Code (CLI)**, the `.claude/settings.json` `Stop` hook running `tropword --claude-stop-hook` (`"async": true`, `"asyncRewake": true`) waits in the background and wakes the idle session with exit code `2` — the chat stays idle and shows **Connected to Claude Code**. **Claude Desktop** and **Codex App** use the full MCP connection plus **Copy for Assistant**. Other clients can use the optional `--wait-for-tasks` fallback.
 
 ### Credits & Open-Source Components
 - **`@stll/folio-react` / `@stll/folio-core`** (Apache-2.0) and its upstream origin in **[Eigenpal docx-editor](https://github.com/eigenpal/docx-editor)** (MIT), plus `docxodus` (MIT) and bundled SIL OFL-1.1 fonts — see **[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)** for full notices.

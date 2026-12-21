@@ -988,23 +988,37 @@ class HubApiClient {
     return data as { removedCount: number; lawyerInstructions: LawyerInstructionView[]; logs?: SessionLogEntry[] };
   }
 
-  /** Zadania dla Asystenta: returns active push targets (`--wait-for-tasks` watchers + bound T3 Code thread). */
+  /** Zadania dla Asystenta: returns active push targets (`--wait-for-tasks`/Claude hook waiters + bound T3 Code thread). */
   async getTaskListeners(docId?: string): Promise<{
     listenerCount: number;
     waitForTasksCount: number;
     t3Bound: boolean;
     t3ThreadId?: string;
+    claudeHookConnected: boolean;
+    claudeHookListenerCount: number;
     lastDispatchSeq: number;
   }> {
     const query = docId ? `?docId=${encodeURIComponent(docId)}` : '';
     const res = await this.authedFetch(`/api/instructions/listeners${query}`);
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) return { listenerCount: 0, waitForTasksCount: 0, t3Bound: false, lastDispatchSeq: 0 };
+    if (!res.ok) {
+      return {
+        listenerCount: 0,
+        waitForTasksCount: 0,
+        t3Bound: false,
+        claudeHookConnected: false,
+        claudeHookListenerCount: 0,
+        lastDispatchSeq: 0,
+      };
+    }
     return {
       listenerCount: typeof data.listenerCount === 'number' ? data.listenerCount : 0,
       waitForTasksCount: typeof data.waitForTasksCount === 'number' ? data.waitForTasksCount : 0,
       t3Bound: data.t3Bound === true,
       ...(typeof data.t3ThreadId === 'string' ? { t3ThreadId: data.t3ThreadId } : {}),
+      claudeHookConnected: data.claudeHookConnected === true,
+      claudeHookListenerCount:
+        typeof data.claudeHookListenerCount === 'number' ? data.claudeHookListenerCount : 0,
       lastDispatchSeq: typeof data.lastDispatchSeq === 'number' ? data.lastDispatchSeq : 0,
     };
   }

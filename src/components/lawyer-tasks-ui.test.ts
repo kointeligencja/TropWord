@@ -26,6 +26,7 @@ import { LawyerTasksSection } from './inspector/LawyerTasksSection';
 import { pushNotice, resetNoticeStoreForTests } from '../app/notice-store';
 import { captureBodySelection, findPassageRangeInParagraph, type CapturePmNode } from './selection-capture';
 import { computeSelectionPillPosition } from './SelectionTaskOverlay';
+import { buildMcpConfigs } from './McpConnectModal';
 
 function makeTask(seq: number, overrides: Partial<LawyerInstructionView> = {}): LawyerInstructionView {
   return {
@@ -249,6 +250,103 @@ test('LawyerTasksSection shows re-pin button on text_changed and jump button on 
   const id2 = pushNotice('Usunięto zadanie #2.');
   assert.ok(id2 > id1);
   resetNoticeStoreForTests();
+});
+
+test('LawyerTasksSection renders Claude Code hook status combinations, compact 0-task bar, and copy guards', () => {
+  const noop = {
+    composerTarget: null,
+    hasCurrentSelection: false,
+    onCancelComposer: () => undefined,
+    onCreateTask: async () => true,
+    onUpdateTask: async () => true,
+    onRepinTask: async () => true,
+    onDeleteTask: async () => undefined,
+    onClearDone: async () => undefined,
+    onCopyAllForAssistant: () => undefined,
+    onJumpToTask: () => undefined,
+    onJumpToLinkedChange: () => undefined,
+    onJumpToLinkedComment: () => undefined,
+  };
+
+  const claudeOnly = renderToStaticMarkup(
+    createElement(LawyerTasksSection, {
+      ...noop,
+      tasks: [],
+      assistantListenerCount: 1,
+      claudeHookConnected: true,
+    }),
+  );
+  assert.equal(claudeOnly.includes('data-testid="lawyer-tasks-t3-bar"'), true);
+  assert.equal(claudeOnly.includes('lawyer-tasks-listener-status'), true);
+  assert.equal(claudeOnly.includes('data-claude-hook="true"'), true);
+  assert.equal(claudeOnly.includes('data-t3-bound="false"'), true);
+  assert.equal(claudeOnly.includes('data-listening="true"'), true);
+  assert.equal(claudeOnly.includes('Połączono z Claude Code'), true);
+  assert.equal(claudeOnly.includes('data-testid="lawyer-tasks-section"'), false);
+  assert.doesNotMatch(claudeOnly, /komentarz|wątek|uwaga|polecenia/i);
+
+  const both = renderToStaticMarkup(
+    createElement(LawyerTasksSection, {
+      ...noop,
+      tasks: [],
+      assistantListenerCount: 2,
+      t3ThreadBound: true,
+      claudeHookConnected: true,
+      onUnbindT3Thread: async () => undefined,
+    }),
+  );
+  assert.equal(both.includes('Połączono z T3 Code i Claude Code'), true);
+  assert.equal(both.includes('data-t3-bound="true"'), true);
+  assert.equal(both.includes('data-claude-hook="true"'), true);
+  assert.equal(both.includes('data-testid="lawyer-tasks-unbind-t3"'), true);
+  assert.doesNotMatch(both, /komentarz|wątek|uwaga|polecenia/i);
+
+  const withTasks = renderToStaticMarkup(
+    createElement(LawyerTasksSection, {
+      ...noop,
+      tasks: [makeTask(1)],
+      assistantListenerCount: 1,
+      claudeHookConnected: true,
+    }),
+  );
+  assert.equal(withTasks.includes('Połączono z Claude Code'), true);
+  assert.equal(withTasks.includes('data-claude-hook="true"'), true);
+  const sectionSlice = withTasks.slice(withTasks.indexOf('lawyer-tasks-section'), withTasks.indexOf('</section>'));
+  assert.doesNotMatch(sectionSlice, /komentarz|wątek|uwaga|polecenia/i);
+
+  // No listeners, no T3/Claude connection -> still hidden at 0 tasks (no regression).
+  const hidden = renderToStaticMarkup(
+    createElement(LawyerTasksSection, {
+      ...noop,
+      tasks: [],
+      assistantListenerCount: 0,
+      t3ThreadBound: false,
+      claudeHookConnected: false,
+    }),
+  );
+  assert.equal(hidden, '');
+
+  // Claude Code CLI Stop-hook settings snippet uses the real bin path, live port, asyncRewake + timeout 1800.
+  const cfg = buildMcpConfigs({
+    workspaceDir: '/sprawy/2026',
+    defaultAuthor: 'r.pr. Jan Kowalski',
+    hubPort: 4512,
+    mcpBinPath: '/opt/tropword/bin/lex-docx-mcp.mjs',
+  });
+  assert.ok(cfg.claudeCodeHookConfig.includes('/opt/tropword/bin/lex-docx-mcp.mjs'));
+  assert.ok(cfg.claudeCodeHookConfig.includes('--claude-stop-hook'));
+  assert.ok(cfg.claudeCodeHookConfig.includes('--port 4512'));
+  assert.ok(cfg.claudeCodeHookConfig.includes('"asyncRewake": true'));
+  assert.ok(cfg.claudeCodeHookConfig.includes('"async": true'));
+  assert.ok(cfg.claudeCodeHookConfig.includes('"timeout": 1800'));
+  const parsedHook = JSON.parse(cfg.claudeCodeHookConfig) as {
+    hooks: { Stop: Array<{ hooks: Array<{ type: string; command: string; timeout: number; async: boolean; asyncRewake: boolean }> }> };
+  };
+  const hook = parsedHook.hooks.Stop[0]?.hooks[0];
+  assert.equal(hook?.type, 'command');
+  assert.equal(hook?.async, true);
+  assert.equal(hook?.asyncRewake, true);
+  assert.equal(hook?.timeout, 1800);
 });
 
 test('captureBodySelection skips tracked deletion marks and findPassageRangeInParagraph maps quote to PM range', () => {

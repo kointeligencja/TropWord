@@ -372,6 +372,7 @@ export function registerDocumentRoutes({ app, hub, requireAuth, withStateStamp }
     const afterSeq = afterSeqRaw !== undefined && Number.isInteger(afterSeqRaw) && afterSeqRaw >= 0 ? afterSeqRaw : undefined;
     const timeoutRaw = typeof req.query.timeoutMs === 'string' ? Number(req.query.timeoutMs) : undefined;
     const timeoutMs = timeoutRaw !== undefined && Number.isFinite(timeoutRaw) ? timeoutRaw : 25_000;
+    const client = req.query.client === 'claude-code' ? 'claude-code' : 'wait';
 
     const ac = new AbortController();
     res.on('close', () => {
@@ -383,6 +384,7 @@ export function registerDocumentRoutes({ app, hub, requireAuth, withStateStamp }
         docId,
         afterSeq,
         watcherId,
+        client,
         timeoutMs,
         signal: ac.signal,
       });
@@ -390,7 +392,7 @@ export function registerDocumentRoutes({ app, hub, requireAuth, withStateStamp }
       if (event) {
         res.json({ ok: true, event });
       } else {
-        res.json({ ok: true, timeout: true, lastDispatchSeq: hub.getLastTaskDispatchSeq() });
+        res.json({ ok: true, timeout: true, timedOut: true, lastDispatchSeq: hub.getLastTaskDispatchSeq() });
       }
     } catch (err) {
       if (!res.writableEnded) {

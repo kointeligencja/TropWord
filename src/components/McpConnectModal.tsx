@@ -213,7 +213,14 @@ export function buildMcpConfigs(options: {
   defaultAuthor: string;
   hubPort?: number;
   mcpBinPath?: string;
-}): { claudeConfig: string; codexConfig: string; t3CodeCmd: string; port: string; binPath: string } {
+}): {
+  claudeConfig: string;
+  codexConfig: string;
+  t3CodeCmd: string;
+  claudeCodeHookConfig: string;
+  port: string;
+  binPath: string;
+} {
   const binPath = options.mcpBinPath?.trim() || '<ścieżka-do-TropWord>/bin/lex-docx-mcp.mjs';
   const workspace = options.workspaceDir || '/sciezka/do/akt-sprawy';
   const port = String(options.hubPort && Number.isInteger(options.hubPort) && options.hubPort > 0 ? options.hubPort : 43123);
@@ -253,7 +260,29 @@ args = [
 
   const t3CodeCmd = `node ${binPath} --workspace "${workspace}" --port ${port} --no-open --author "${authorPlaceholder}"`;
 
-  return { claudeConfig, codexConfig, t3CodeCmd, port, binPath };
+  const claudeCodeHookConfig = JSON.stringify(
+    {
+      hooks: {
+        Stop: [
+          {
+            hooks: [
+              {
+                type: 'command',
+                command: `node "${binPath}" --claude-stop-hook --port ${port} --timeout 1740`,
+                timeout: 1800,
+                async: true,
+                asyncRewake: true,
+              },
+            ],
+          },
+        ],
+      },
+    },
+    null,
+    2
+  );
+
+  return { claudeConfig, codexConfig, t3CodeCmd, claudeCodeHookConfig, port, binPath };
 }
 
 export function McpConnectModal({
@@ -314,7 +343,7 @@ export function McpConnectModal({
     [effectiveAnchors, trackedChanges, defaultAuthor, workMode, anchorLabel],
   );
 
-  const { claudeConfig, codexConfig, t3CodeCmd } = useMemo(
+  const { claudeConfig, codexConfig, t3CodeCmd, claudeCodeHookConfig } = useMemo(
     () => buildMcpConfigs({ workspaceDir, defaultAuthor, hubPort, mcpBinPath }),
     [workspaceDir, defaultAuthor, hubPort, mcpBinPath],
   );
@@ -388,7 +417,7 @@ export function McpConnectModal({
                 : 'border-transparent text-muted hover:text-ink'
             }`}
           >
-            Konfiguracja: Claude Desktop · Codex · T3 Code
+            Konfiguracja: Claude Desktop · Claude Code · Codex · T3 Code
           </button>
         </div>
 
@@ -593,6 +622,41 @@ export function McpConnectModal({
                   przenośne: <code className="font-mono">review-contract</code>,{' '}
                   <code className="font-mono">nda-check</code> oraz{' '}
                   <code className="font-mono">polish-and-verify</code>.
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-medium text-ink">
+                    Claude Code (CLI) — bezblokadowe wybudzanie (.claude/settings.json)
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="copy-claude-code-hook"
+                    onClick={() => copyText('claude-hook', claudeCodeHookConfig)}
+                    className="inline-flex items-center gap-1 text-ink font-medium hover:underline"
+                  >
+                    {copiedId === 'claude-hook' ? (
+                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                    )}
+                    <span>{copiedId === 'claude-hook' ? 'Skopiowano' : 'Kopiuj'}</span>
+                  </button>
+                </div>
+                <pre className="p-3 bg-canvas text-ink border border-rule rounded-ui font-mono text-meta overflow-x-auto">
+                  {claudeCodeHookConfig}
+                </pre>
+                <p className="text-muted leading-relaxed">
+                  <span className="font-medium text-ink">T3 Code</span> (dowolny model, w tym Codex i Claude)
+                  używa jednorazowego <code className="font-mono">--bind-t3</code> — czat zostaje wolny bez
+                  przycisku Stop. <span className="font-medium text-ink">Claude Code (CLI)</span> używa tego
+                  hooka <code className="font-mono">Stop</code> w <code className="font-mono">.claude/settings.json</code>{' '}
+                  — po każdym zakończonym przebiegu czat pozostaje bezczynny, a „Wyślij do Asystenta” wybudza go
+                  automatycznie (status „Połączono z Claude Code”).{' '}
+                  <span className="font-medium text-ink">Claude Desktop</span> i{' '}
+                  <span className="font-medium text-ink">Codex App</span> korzystają z pełnego MCP oraz przycisku
+                  „Kopiuj dla Asystenta”.
                 </p>
               </div>
             </div>
