@@ -23,6 +23,7 @@
  */
 import { isLawyerAuthor, protectedCommentProblems } from '../core/comment-protection';
 import { docxPackage, type CachedDocxPackage } from './docx-package-cache';
+import { t } from '../i18n';
 
 /** Parts of the stories that are read-only in the window (and their relationship parts). */
 export const STORY_PART = /^word\/(?:_rels\/)?(?:header\d*|footer\d*|footnotes|endnotes|comments[A-Za-z]*)\.xml(?:\.rels)?$/;
@@ -192,13 +193,13 @@ export const isCommentPartName = (name: string): boolean => /^word\/comments[A-Z
 
 export const FOREIGN_PART_MESSAGE = (parts: string[] | null) => {
   if (parts === null) {
-    return 'Nie zapisano poprawek w Hubie: okno nie mogło sprawdzić, czy zapis nie zmienia nagłówków, stopek, przypisów ani komentarzy. Twoja treść została w oknie; następna poprawka spróbuje zapisu ponownie.';
+    return t('Nie zapisano poprawek w Hubie: okno nie mogło sprawdzić, czy zapis nie zmienia nagłówków, stopek, przypisów ani komentarzy. Twoja treść została w oknie; następna poprawka spróbuje zapisu ponownie.');
   }
   const comments = parts.filter(isCommentPartName);
   const stories = parts.filter((name) => !isCommentPartName(name));
-  const tail = 'Porównano pakiet, który okno miało wysłać, z kopią w Hubie. Twoja treść została w oknie; cofnij tę zmianę, a następna poprawka zapisze się normalnie.';
+  const tail = t('Porównano pakiet, który okno miało wysłać, z kopią w Hubie. Twoja treść została w oknie; cofnij tę zmianę, a następna poprawka zapisze się normalnie.');
   if (comments.length > 0 && stories.length === 0) {
-    return `Nie zapisano poprawek w Hubie: zapis zmieniałby, przenosił albo usuwał komentarz innego autora lub Asystenta (jego treść, autora, datę, inicjały, miejsce w tekście, wątek albo identyfikator; ${comments.join(', ')}). W oknie możesz dodawać, zmieniać i usuwać tylko własne komentarze i odpowiedzi; cudze komentarze są tylko do odczytu, a cały wątek komentarzy Asystenta usuwa się w panelu TropWord. ${tail}`;
+    return t`Nie zapisano poprawek w Hubie: zapis zmieniałby, przenosił albo usuwał komentarz innego autora lub Asystenta (jego treść, autora, datę, inicjały, miejsce w tekście, wątek albo identyfikator; ${comments.join(', ')}). W oknie możesz dodawać, zmieniać i usuwać tylko własne komentarze i odpowiedzi; cudze komentarze są tylko do odczytu, a cały wątek komentarzy Asystenta usuwa się w panelu TropWord. ${tail}`;
   }
-  return `Nie zapisano poprawek w Hubie: zapis zmieniałby nagłówki, stopki, przypisy lub komentarze (${parts.join(', ')}), a w tym oknie są one tylko do odczytu (własne komentarze prawnika są wyjątkiem). ${tail}`;
+  return t`Nie zapisano poprawek w Hubie: zapis zmieniałby nagłówki, stopki, przypisy lub komentarze (${parts.join(', ')}), a w tym oknie są one tylko do odczytu (własne komentarze prawnika są wyjątkiem). ${tail}`;
 };

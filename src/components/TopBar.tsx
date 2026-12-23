@@ -1,3 +1,4 @@
+import { LanguageSwitch } from './LanguageSwitch';
 import { memo, useEffect, useRef, useState } from 'react';
 import {
   Check,
@@ -18,6 +19,7 @@ import type { WorkMode } from '../core/types';
 import type { SaveStatus } from './folio-sync';
 import { lightLogoDataUri, logoDataUri, logoDimensions } from '../brand';
 import { isDarkThemeActive, themeToggleLabel, toggleThemePreference } from '../theme';
+import { msg, t, useLang } from '../i18n';
 
 export interface FolioSyncBannerState {
   status: SaveStatus;
@@ -26,7 +28,7 @@ export interface FolioSyncBannerState {
   switching: boolean;
 }
 
-const HOLDING_MESSAGE = 'Wczytywanie zmian Asystenta… To, co teraz wpiszesz, pojawi się w tekście zaraz po wczytaniu.';
+const HOLDING_MESSAGE = msg('Wczytywanie zmian Asystenta… To, co teraz wpiszesz, pojawi się w tekście zaraz po wczytaniu.');
 
 interface TopBarProps {
   fileName: string;
@@ -66,48 +68,48 @@ function describeSyncState(sync: FolioSyncBannerState): {
     return {
       calmSaved: false,
       dotClass: 'bg-check-dot',
-      label: 'Przełączanie dokumentu… (w tym czasie okno nie przyjmuje wpisywania)',
+      label: t('Przełączanie dokumentu… (w tym czasie okno nie przyjmuje wpisywania)'),
     };
   }
   if (sync.holding) {
     return {
       calmSaved: false,
       dotClass: 'bg-check-dot',
-      label: HOLDING_MESSAGE,
+      label: t(HOLDING_MESSAGE),
     };
   }
   if (sync.installing) {
     return {
       calmSaved: false,
       dotClass: 'bg-check-dot',
-      label: 'Wczytywanie zmian Asystenta… (w tym czasie okno nie przyjmuje wpisywania)',
+      label: t('Wczytywanie zmian Asystenta… (w tym czasie okno nie przyjmuje wpisywania)'),
     };
   }
   if (sync.status === 'saving') {
     return {
       calmSaved: false,
       dotClass: 'bg-check-dot',
-      label: 'Zapisywanie poprawek w Hubie…',
+      label: t('Zapisywanie poprawek w Hubie…'),
     };
   }
   if (sync.status === 'failed') {
     return {
       calmSaved: false,
       dotClass: 'bg-danger-dot',
-      label: 'Nie zapisano poprawek w Hubie (Hub nie odpowiedział albo zwrócił błąd). Treść jest w oknie; ponawiam zapis…',
+      label: t('Nie zapisano poprawek w Hubie (Hub nie odpowiedział albo zwrócił błąd). Treść jest w oknie; ponawiam zapis…'),
     };
   }
   if (sync.status === 'dirty') {
     return {
       calmSaved: false,
       dotClass: 'bg-check-dot',
-      label: 'Niezapisane poprawki',
+      label: t('Niezapisane poprawki'),
     };
   }
   return {
     calmSaved: true,
     dotClass: 'bg-confirm-dot',
-    label: 'Poprawki zapisane w Hubie',
+    label: t('Poprawki zapisane w Hubie'),
   };
 }
 
@@ -138,6 +140,7 @@ function TopBarImpl({
   onToggleTheme,
   onToggleSidebar,
 }: TopBarProps) {
+  useLang(); // memo: re-render when the interface language changes
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [localDarkTheme, setLocalDarkTheme] = useState<boolean>(() => isDarkThemeActive());
@@ -185,24 +188,24 @@ function TopBarImpl({
     ? {
         calmSaved: false,
         dotClass: 'bg-danger-dot',
-        label: 'Brak sesji w Hubie',
+        label: t('Brak sesji w Hubie'),
       }
     : !isRedlinePreview && folioSync
       ? (!wsConnected && folioSync.status === 'saved' && !folioSync.holding && !folioSync.installing && !folioSync.switching
           ? {
               calmSaved: false,
               dotClass: 'bg-check-dot',
-              label: 'Brak połączenia z Hubem…',
+              label: t('Brak połączenia z Hubem…'),
             }
           : describeSyncState(folioSync))
       : null;
   const syncTooltip = !isRedlinePreview && hubSessionLost
-    ? 'Hub TropWord został zrestartowany i nie ma otwartej sesji tego dokumentu.'
+    ? t('Hub TropWord został zrestartowany i nie ma otwartej sesji tego dokumentu.')
     : syncInfo
-      ? `${wsConnected ? 'Połączenie lokalne aktywne' : 'Łączenie z lokalnym Hubem…'} · ${syncInfo.label}`
+      ? `${wsConnected ? t('Połączenie lokalne aktywne') : t('Łączenie z lokalnym Hubem…')} · ${syncInfo.label}`
       : wsConnected
-        ? 'Połączenie lokalne aktywne'
-        : 'Łączenie z lokalnym Hubem…';
+        ? t('Połączenie lokalne aktywne')
+        : t('Łączenie z lokalnym Hubem…');
 
   return (
     <header className="relative h-12 shrink-0 bg-bar border-b border-rule px-3 lg:px-4 flex flex-nowrap items-center justify-between gap-2 z-40">
@@ -231,7 +234,7 @@ function TopBarImpl({
           type="button"
           onClick={onOpenDocPicker}
           className="inline-flex items-center gap-1.5 h-8 px-1.5 lg:px-2 rounded-ui text-label font-medium text-ink hover:bg-selected transition-colors min-w-[130px] max-w-[220px] lg:max-w-[240px] xl:max-w-[280px]"
-          title={`Zmień lub wgraj plik .docx (otwarty: ${fileName})`}
+          title={t`Zmień lub wgraj plik .docx (otwarty: ${fileName})`}
         >
           <FileText className="w-3.5 h-3.5 text-muted shrink-0" aria-hidden="true" />
           <span className="truncate">{fileName}</span>
@@ -252,8 +255,8 @@ function TopBarImpl({
             />
             {syncInfo.calmSaved ? (
               <>
-                <span aria-hidden="true">Zapisano</span>
-                <span className="sr-only">Poprawki zapisane w Hubie</span>
+                <span aria-hidden="true">{t('Zapisano')}</span>
+                <span className="sr-only">{t('Poprawki zapisane w Hubie')}</span>
               </>
             ) : (
               <span
@@ -274,7 +277,7 @@ function TopBarImpl({
               className={`trop-dot ${wsConnected ? 'bg-confirm-dot' : 'bg-check-dot'}`}
               aria-hidden="true"
             />
-            <span className="hidden xl:inline">{wsConnected ? 'Połączono' : 'Łączenie…'}</span>
+            <span className="hidden xl:inline">{wsConnected ? t('Połączono') : t('Łączenie…')}</span>
           </span>
         ) : null}
 
@@ -288,15 +291,15 @@ function TopBarImpl({
             aria-expanded={modeMenuOpen}
             aria-label={
               mode === 'draft'
-                ? 'Tryb pracy: Własny projekt'
-                : 'Tryb pracy: Recenzja umowy'
+                ? t('Tryb pracy: Własny projekt')
+                : t('Tryb pracy: Recenzja umowy')
             }
             title={
               isRedlinePreview
-                ? 'Niedostępne w podglądzie porównania — wróć do dokumentu roboczego'
+                ? t('Niedostępne w podglądzie porównania — wróć do dokumentu roboczego')
                 : mode === 'draft'
-                  ? 'Tryb: Własny projekt (edycja bezpośrednia)'
-                  : 'Tryb: Recenzja umowy (Track Changes)'
+                  ? t('Tryb: Własny projekt (edycja bezpośrednia)')
+                  : t('Tryb: Recenzja umowy (Track Changes)')
             }
             onClick={() => {
               setMoreMenuOpen(false);
@@ -308,14 +311,14 @@ function TopBarImpl({
                 : 'bg-selected/75 text-muted hover:text-heading hover:bg-selected border border-transparent'
             }`}
           >
-            <span>{mode === 'draft' ? 'Własny projekt' : 'Recenzja'}</span>
+            <span>{mode === 'draft' ? t('Własny projekt') : t('Recenzja')}</span>
             <ChevronDown className="w-3 h-3 opacity-75 shrink-0" aria-hidden="true" />
           </button>
 
           {modeMenuOpen && !isRedlinePreview && (
             <div
               role="menu"
-              aria-label="Tryb pracy dokumentu"
+              aria-label={t('Tryb pracy dokumentu')}
               className="absolute left-0 mt-1.5 w-64 bg-card border border-edge rounded-[12px] shadow-dialog p-1 z-40"
             >
               <button
@@ -331,8 +334,8 @@ function TopBarImpl({
                 }`}
               >
                 <div className="min-w-0">
-                  <div className="text-label font-medium">Recenzja umowy</div>
-                  <div className="text-[11px] text-muted">Edycje zapisują się jako Track Changes</div>
+                  <div className="text-label font-medium">{t('Recenzja umowy')}</div>
+                  <div className="text-[11px] text-muted">{t('Edycje zapisują się jako Track Changes')}</div>
                 </div>
                 {mode === 'review' && <Check className="w-3.5 h-3.5 mt-0.5 shrink-0 text-heading" aria-hidden="true" />}
               </button>
@@ -349,8 +352,8 @@ function TopBarImpl({
                 }`}
               >
                 <div className="min-w-0">
-                  <div className="text-label font-medium">Własny projekt</div>
-                  <div className="text-[11px] text-muted">Edycja bezpośrednia z paskiem formatowania</div>
+                  <div className="text-label font-medium">{t('Własny projekt')}</div>
+                  <div className="text-[11px] text-muted">{t('Edycja bezpośrednia z paskiem formatowania')}</div>
                 </div>
                 {mode === 'draft' && <Check className="w-3.5 h-3.5 mt-0.5 shrink-0 text-heading" aria-hidden="true" />}
               </button>
@@ -367,11 +370,11 @@ function TopBarImpl({
             data-testid="toggle-outline-btn"
             disabled={isRedlinePreview}
             aria-pressed={!isRedlinePreview && outlineOpen}
-            aria-label="Konspekt"
+            aria-label={t('Konspekt')}
             title={
               isRedlinePreview
-                ? 'Niedostępne w podglądzie porównania'
-                : 'Pokaż lub ukryj konspekt (⌘\\)'
+                ? t('Niedostępne w podglądzie porównania')
+                : t('Pokaż lub ukryj konspekt (⌘\\)')
             }
             onClick={onToggleOutline}
             className="inline-flex items-center justify-center w-8 h-8 action-ghost transition-colors shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
@@ -388,16 +391,14 @@ function TopBarImpl({
             aria-pressed={!isRedlinePreview && formattingOpen}
             title={
               isRedlinePreview
-                ? 'Niedostępne w podglądzie porównania'
-                : 'Narzędzia formatowania (⌘⌥R)'
+                ? t('Niedostępne w podglądzie porównania')
+                : t('Narzędzia formatowania (⌘⌥R)')
             }
             onClick={onToggleFormatting}
             className="inline-flex items-center gap-1.5 h-8 px-2 text-label font-medium action-ghost transition-colors whitespace-nowrap shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            <span className="font-serif text-[13px] font-semibold leading-none" aria-hidden="true">
-              Aa
-            </span>
-            <span className="hidden lg:inline">Formatuj</span>
+            <span className="font-serif text-[13px] font-semibold leading-none" aria-hidden="true">{t('Aa')}</span>
+            <span className="hidden lg:inline">{t('Formatuj')}</span>
           </button>
         )}
 
@@ -405,12 +406,12 @@ function TopBarImpl({
           <button
             type="button"
             onClick={onOpenCompareModal}
-            aria-label={isComparing ? 'Porównywanie…' : 'Porównaj wersje'}
-            title="Porównaj dwie wersje dokumentu"
+            aria-label={isComparing ? t('Porównywanie…') : t('Porównaj wersje')}
+            title={t('Porównaj dwie wersje dokumentu')}
             className="inline-flex items-center gap-1.5 h-8 px-2 text-label font-medium action-ghost transition-colors whitespace-nowrap shrink-0"
           >
             <GitCompareArrows className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span className="hidden lg:inline">{isComparing ? 'Porównywanie…' : 'Porównaj'}</span>
+            <span className="hidden lg:inline">{isComparing ? t('Porównywanie…') : t('Porównaj')}</span>
           </button>
         )}
 
@@ -418,16 +419,16 @@ function TopBarImpl({
           type="button"
           onClick={onOpenExportModal}
           disabled={isRedlinePreview}
-          aria-label="Eksportuj dla klienta"
+          aria-label={t('Eksportuj dla klienta')}
           title={
             isRedlinePreview
-              ? 'Niedostępne w podglądzie porównania — wróć do dokumentu roboczego'
-              : 'Eksportuj dokument dla klienta (.klient.docx / .final.docx / PDF)'
+              ? t('Niedostępne w podglądzie porównania — wróć do dokumentu roboczego')
+              : t('Eksportuj dokument dla klienta (.klient.docx / .final.docx / PDF)')
           }
           className="inline-flex items-center gap-1.5 h-8 px-2.5 lg:px-3 text-label font-medium action-primary transition-colors whitespace-nowrap shrink-0 disabled:opacity-45 disabled:cursor-not-allowed"
         >
           <Download className="w-3.5 h-3.5 shrink-0 hidden md:inline" aria-hidden="true" />
-          <span>Eksportuj</span>
+          <span>{t('Eksportuj')}</span>
         </button>
 
         {/* Overflow menu (⋯) */}
@@ -435,10 +436,10 @@ function TopBarImpl({
           <button
             type="button"
             data-testid="topbar-more-btn"
-            aria-label="Więcej akcji"
+            aria-label={t('Więcej akcji')}
             aria-haspopup="menu"
             aria-expanded={moreMenuOpen}
-            title="Więcej akcji"
+            title={t('Więcej akcji')}
             onClick={() => {
               setModeMenuOpen(false);
               setMoreMenuOpen((open) => !open);
@@ -453,7 +454,7 @@ function TopBarImpl({
           {moreMenuOpen && (
             <div
               role="menu"
-              aria-label="Więcej akcji dokumentu"
+              aria-label={t('Więcej akcji dokumentu')}
               className="absolute right-0 mt-1.5 w-64 bg-card border border-edge rounded-[12px] shadow-dialog p-1 z-40"
             >
               <button
@@ -469,7 +470,7 @@ function TopBarImpl({
               >
                 <span className="inline-flex items-center gap-2 min-w-0">
                   <Save className="w-3.5 h-3.5 text-muted shrink-0" aria-hidden="true" />
-                  <span className="truncate">{isSaving ? 'Zapisywanie…' : 'Zapisz kopię'}</span>
+                  <span className="truncate">{isSaving ? t('Zapisywanie…') : t('Zapisz kopię')}</span>
                 </span>
                 <kbd className="font-mono text-[11px] text-muted bg-surface px-1.5 py-0.5 rounded-ui shrink-0">
                   ⌘S
@@ -488,11 +489,11 @@ function TopBarImpl({
               >
                 <span className="inline-flex items-center gap-2 min-w-0">
                   <Plug className="w-3.5 h-3.5 text-muted shrink-0" aria-hidden="true" />
-                  <span className="truncate">Połączenie z asystentem</span>
+                  <span className="truncate">{t('Połączenie z asystentem')}</span>
                 </span>
                 <span
                   className={`trop-dot ${wsConnected ? 'bg-confirm-dot' : 'bg-check-dot'}`}
-                  title={wsConnected ? 'Połączenie lokalne aktywne' : 'Łączenie…'}
+                  title={wsConnected ? t('Połączenie lokalne aktywne') : t('Łączenie…')}
                   aria-hidden="true"
                 />
               </button>
@@ -508,7 +509,7 @@ function TopBarImpl({
                 className="w-full text-left px-2.5 py-1.5 rounded-ui text-label text-ink hover:bg-surface flex items-center justify-between gap-2 transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
               >
                 <span className="truncate">
-                  {mode === 'review' ? 'Tryb pracy: Własny projekt' : 'Tryb pracy: Recenzja umowy'}
+                  {mode === 'review' ? t('Tryb pracy: Własny projekt') : t('Tryb pracy: Recenzja umowy')}
                 </span>
               </button>
 
@@ -527,7 +528,7 @@ function TopBarImpl({
                 >
                   <span className="inline-flex items-center gap-2 min-w-0">
                     <Command className="w-3.5 h-3.5 text-muted shrink-0" aria-hidden="true" />
-                    <span className="truncate">Polecenia</span>
+                    <span className="truncate">{t('Polecenia')}</span>
                   </span>
                   <kbd className="font-mono text-[11px] text-muted bg-surface px-1.5 py-0.5 rounded-ui shrink-0">
                     ⌘K
@@ -547,13 +548,18 @@ function TopBarImpl({
                 >
                   <span className="inline-flex items-center gap-2 min-w-0">
                     <Keyboard className="w-3.5 h-3.5 text-muted shrink-0" aria-hidden="true" />
-                    <span className="truncate">Skróty klawiaturowe</span>
+                    <span className="truncate">{t('Skróty klawiaturowe')}</span>
                   </span>
                   <kbd className="font-mono text-[11px] text-muted bg-surface px-1.5 py-0.5 rounded-ui shrink-0">
                     ?
                   </kbd>
                 </button>
               )}
+
+              <div className="my-1 border-t border-rule" role="separator" />
+              <div className="px-1.5 py-1">
+                <LanguageSwitch inMenu />
+              </div>
             </div>
           )}
         </div>
@@ -587,13 +593,13 @@ function TopBarImpl({
         <button
           type="button"
           onClick={onToggleSidebar}
-          aria-label={sidebarOpen ? 'Zwiń panel boczny' : 'Rozwiń panel boczny'}
+          aria-label={sidebarOpen ? t('Zwiń panel boczny') : t('Rozwiń panel boczny')}
           title={
             sidebarOpen
-              ? 'Zwiń panel boczny'
+              ? t('Zwiń panel boczny')
               : openChangeCount > 0
-                ? `Rozwiń panel boczny (otwarte zmiany: ${openChangeCount})`
-                : 'Rozwiń panel boczny'
+                ? t`Rozwiń panel boczny (otwarte zmiany: ${openChangeCount})`
+                : t('Rozwiń panel boczny')
           }
           className={`inline-flex items-center justify-center h-8 action-ghost transition-colors shrink-0 ${
             !sidebarOpen && openChangeCount > 0 ? 'gap-1 px-2' : 'w-8'

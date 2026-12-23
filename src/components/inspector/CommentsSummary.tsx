@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { humanAnchorLabel, useAnchorLabeler } from '../para-label';
 import { MessageSquare } from 'lucide-react';
 import type { CommentThread } from '../../core/types';
-import { polishCount } from '../../core/polish';
 import type { ReviewScope } from '../review-flow';
+import { authorLabel, countText, t } from '../../i18n';
 
 interface CommentsSummaryProps {
   comments: CommentThread[];
@@ -51,16 +51,16 @@ export function CommentsSummary({
                     <MessageSquare className="w-3.5 h-3.5 text-muted" aria-hidden="true" />
                     <span>
                       {isCommentSubset
-                        ? `Komentarze (${visibleComments.length} z ${comments.length})`
-                        : `Komentarze (${polishCount(openVisibleCommentsCount || openCommentsCount, 'otwarty', 'otwarte', 'otwartych')})`}
+                        ? t`Komentarze (${visibleComments.length} z ${comments.length})`
+                        : t`Komentarze (${countText(openVisibleCommentsCount || openCommentsCount, 'otwarty', 'otwarte', 'otwartych')})`}
                     </span>
                   </span>
                 </div>
                 {visibleComments.length === 0 ? (
                   <p className="text-meta text-muted px-1 py-1">
                     {hasTextOrAuthorFilter
-                      ? 'Brak komentarzy pasujących do filtrów.'
-                      : 'Brak otwartych komentarzy wymagających sprawdzenia.'}
+                      ? t('Brak komentarzy pasujących do filtrów.')
+                      : t('Brak otwartych komentarzy wymagających sprawdzenia.')}
                   </p>
                 ) : (
                   <div className="space-y-2">
@@ -77,7 +77,7 @@ export function CommentsSummary({
                             onClick={() => onJumpToAnchor(comment.anchorId)}
                             className="text-left font-medium text-ink hover:underline truncate"
                           >
-                            {comment.author}
+                            {authorLabel(comment.author)}
                           </button>
                           <span className="font-mono text-meta text-muted shrink-0" title={humanAnchorLabel(comment.anchorId, anchorLabel)} data-anchor-id={comment.anchorId}>
                             {humanAnchorLabel(comment.anchorId, anchorLabel)}
@@ -89,24 +89,24 @@ export function CommentsSummary({
                         <div className="flex items-center justify-between pt-0.5 text-meta">
                           <span className={comment.needsVerification ? 'text-check font-medium' : 'text-muted'}>
                             {comment.replies.length > 0
-                              ? `Odpowiedzi: ${comment.replies.length}`
+                              ? t`Odpowiedzi: ${comment.replies.length}`
                               : comment.needsVerification
-                                ? 'Cytowanie: do sprawdzenia'
-                                : comment.resolved ? 'Wątek rozwiązany' : 'Wątek otwarty'}
+                                ? t('Cytowanie: do sprawdzenia')
+                                : comment.resolved ? t('Wątek rozwiązany') : t('Wątek otwarty')}
                           </span>
                           <button
                             type="button"
                             onClick={() => onResolveComment(comment.id, !comment.resolved)}
                             className="text-ink font-medium hover:underline"
                           >
-                            {comment.resolved ? 'Wznów' : 'Rozwiąż'}
+                            {comment.resolved ? t('Wznów') : t('Rozwiąż')}
                           </button>
                         </div>
                         {comment.replies.length > 0 && (
                           <div className="space-y-1.5 border-t border-rule pt-1.5">
                             {comment.replies.map((reply) => (
                               <div key={reply.id} data-testid="comment-reply" className="space-y-0.5">
-                                <p className="text-meta font-medium text-ink">{reply.author}</p>
+                                <p className="text-meta font-medium text-ink">{authorLabel(reply.author)}</p>
                                 <p className="text-muted leading-relaxed">{reply.body}</p>
                               </div>
                             ))}
@@ -128,14 +128,12 @@ export function CommentsSummary({
                               }
                             }}
                           >
-                            <label htmlFor={`comment-reply-${comment.id}`} className="text-meta font-medium text-ink">
-                              Odpowiedz
-                            </label>
+                            <label htmlFor={`comment-reply-${comment.id}`} className="text-meta font-medium text-ink">{t('Odpowiedz')}</label>
                             <textarea
                               id={`comment-reply-${comment.id}`}
                               data-testid="comment-reply-input"
-                              aria-label={`Odpowiedz w wątku ${comment.author}`}
-                              placeholder="Napisz odpowiedź…"
+                              aria-label={t`Odpowiedz w wątku ${authorLabel(comment.author)}`}
+                              placeholder={t('Napisz odpowiedź…')}
                               rows={2}
                               value={drafts[comment.id] ?? ''}
                               onChange={(event) => setDrafts((prev) => ({ ...prev, [comment.id]: event.target.value }))}
@@ -153,29 +151,23 @@ export function CommentsSummary({
                                 data-testid="comment-reply-send"
                                 disabled={!(drafts[comment.id] ?? '').trim() || sendingId === comment.id}
                                 className="px-2.5 py-1 text-label font-medium action-primary disabled:opacity-50"
-                              >
-                                Wyślij
-                              </button>
+                              >{t('Wyślij')}</button>
                             </div>
                           </form>
                         )}
                         {comment.author === 'Asystent' ? (
-                          <p data-testid="assistant-comment-internal-note" className="text-meta text-check">
-                            Komentarz Asystenta — domyślnie wewnętrzny (nie trafi do wersji dla klienta, chyba że wybierzesz go przy eksporcie).
-                          </p>
+                          <p data-testid="assistant-comment-internal-note" className="text-meta text-check">{t('Komentarz Asystenta — domyślnie wewnętrzny (nie trafi do wersji dla klienta, chyba że wybierzesz go przy eksporcie).')}</p>
                         ) : comment.internal ? (
-                          <p className="text-meta text-check">Komentarz wewnętrzny: nie trafi do wersji dla drugiej strony.</p>
+                          <p className="text-meta text-check">{t('Komentarz wewnętrzny: nie trafi do wersji dla drugiej strony.')}</p>
                         ) : null}
                         {(onDeleteAssistantThread && comment.author === 'Asystent') || (onSetCommentInternal && ((lawyerAuthor && comment.author === lawyerAuthor) || Boolean(confirmedAuthorAliases?.includes(comment.author)))) ? (
                           <div className="flex items-center gap-3 text-meta">
                             {onDeleteAssistantThread && comment.author === 'Asystent' && (
-                              <button type="button" onClick={() => onDeleteAssistantThread(comment)} className="text-danger font-medium hover:underline">
-                                Usuń wątek
-                              </button>
+                              <button type="button" onClick={() => onDeleteAssistantThread(comment)} className="text-danger font-medium hover:underline">{t('Usuń wątek')}</button>
                             )}
                             {onSetCommentInternal && ((lawyerAuthor && comment.author === lawyerAuthor) || Boolean(confirmedAuthorAliases?.includes(comment.author))) && (
                               <button type="button" onClick={() => onSetCommentInternal(comment.stableId ?? comment.id, !comment.internal)} className="text-ink font-medium hover:underline">
-                                {comment.internal ? 'Zdejmij oznaczenie „wewnętrzny”' : 'Oznacz jako wewnętrzny'}
+                                {comment.internal ? t('Zdejmij oznaczenie „wewnętrzny”') : t('Oznacz jako wewnętrzny')}
                               </button>
                             )}
                           </div>

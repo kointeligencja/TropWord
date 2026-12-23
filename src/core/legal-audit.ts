@@ -1,3 +1,4 @@
+import { isPolishText } from './document-language';
 import type {
   AuditCheckType,
   CitationKind,
@@ -1432,6 +1433,10 @@ function auditCitations(
 const PLACEHOLDER_BRACKET_INNER_RE =
   /^(?:data|datę|dnia|rok|miesiąc|termin|okres|imię|imie|nazwisko|imię\s+i\s+nazwisko|imie\s+i\s+nazwisko|osoba|pełnomocnik|pelnomocnik|reprezentant|stanowisko|funkcja|tytuł|tytul|nazwa|firma|spółka|spolka|podmiot|strona|zamawiający|zamawiajacy|wykonawca|najemca|wynajmujący|wynajmujacy|zleceniodawca|zleceniobiorca|kupujący|kupujacy|sprzedający|sprzedajacy|klient|kontrahent|dłużnik|dluznik|wierzyciel|powód|powod|pozwany|adres|siedziba|miejscowość|miejscowosc|ulica|kod\s+pocztowy|miasto|krs|nip|regon|pesel|nr|numer|sygn\.?|sygnatura|rachunek|nr\s+konta|numer\s+rachunku|iban|bank|e-?mail|telefon|tel\.?|kwota|kwotę|kwote|wynagrodzenie|cena|czynsz|stawka|procent|liczba|ilość|ilosc|słownie|slownie|waluta|opis|przedmiot|zakres|załącznik|zalacznik|uwagi|uzasadnienie|podpis|pieczęć|pieczec|miejsce|wpisać|wpisac|uzupełnić|uzupelnic|wstawić|wstawic|podać|podac|wybrać|wybrac|wypełnić|wypelnic|do\s+uzupełnienia|do\s+wpisania|opcjonalnie|niepotrzebne\s+skreślić|właściwe\s+zaznaczyć|todo|tbd|xxx?|placeholder|uzupełnij|uzupelnij|dd[./-]mm[./-](?:rrrr|yyyy)|(?:rrrr|yyyy)-mm-dd)(?:[\s:/.,–—-].{0,40})?$/iu;
 
+/** The same for contracts written in English. */
+const PLACEHOLDER_BRACKET_INNER_EN_RE =
+  /^(?:insert|enter|add|fill\s+in|choose|select|delete\s+as\s+appropriate|full\s+name|first\s+name|last\s+name|name|company|party|client|customer|supplier|contractor|consultant|employer|employee|landlord|tenant|seller|buyer|licensor|licensee|date|day|month|year|term|period|address|city|town|country|state|jurisdiction|postcode|zip(?:\s+code)?|registration|registered|number|no\.?|amount|sum|price|fee|rate|rent|currency|percentage|percent|bank|account|phone|telephone|title|position|description|details|signature|place|schedule|annex|exhibit|optional|to\s+be\s+(?:confirmed|completed|agreed|determined)|tbc|●|•)(?:[\s:/.,’'–—-].{0,40})?$/iu;
+
 const ROMAN_CONTEXT_BEFORE_RE =
   /(?:rozdziału?|działu?|tytułu?|księg[ai]|tomu?|części?|sekcj[ai]|wydział(?:u|em)?|izb[ayęąie])\s+$/iu;
 
@@ -1497,7 +1502,7 @@ function isSignatureBlockLine(entries: FlatParagraphEntry[], index: number): boo
   return false;
 }
 
-function auditPlaceholders(entries: FlatParagraphEntry[]): LegalAuditFinding[] {
+function auditPlaceholders(entries: FlatParagraphEntry[], polish: boolean): LegalAuditFinding[] {
   const findings: LegalAuditFinding[] = [];
   let idx = 1;
 
@@ -1526,7 +1531,7 @@ function auditPlaceholders(entries: FlatParagraphEntry[]): LegalAuditFinding[] {
         const inner = m[1].trim();
         if (!inner) continue;
         if (/^(?:\^\d+|\d+|w:|przyp\.|tłum\.)/i.test(inner)) continue;
-        if (PLACEHOLDER_BRACKET_INNER_RE.test(inner)) {
+        if (PLACEHOLDER_BRACKET_INNER_RE.test(inner) || (!polish && PLACEHOLDER_BRACKET_INNER_EN_RE.test(inner))) {
           addHit(m.index!, m.index! + m[0].length, m[0]);
         }
       }
@@ -1971,10 +1976,11 @@ function auditConfusablePairs(entries: FlatParagraphEntry[]): LegalAuditFinding[
   return findings;
 }
 
-function auditPolishTypography(
+function auditTypography(
   entries: FlatParagraphEntry[],
   mode: WorkMode,
-  options?: LegalAuditOptions
+  options: LegalAuditOptions | undefined,
+  polish: boolean,
 ): { findings: LegalAuditFinding[]; reviewSuppressed: number } {
   const findings: LegalAuditFinding[] = [];
   let idx = 1;
@@ -1987,7 +1993,7 @@ function auditPolishTypography(
     const masked = maskUrls(text);
 
     // 1. Straight double quotes "..." instead of „...”
-    const rawQuoteMatches = masked.includes('"') ? [...masked.matchAll(/"[^"\r\n]*\p{L}[^"\r\n]*"/gu)] : [];
+    const rawQuoteMatches = polish && masked.includes('"') ? [...masked.matchAll(/"[^"\r\n]*\p{L}[^"\r\n]*"/gu)] : [];
     const quoteMatches = ownOnly
       ? rawQuoteMatches.filter((m) => isOffsetInOwnRanges(m.index!, m[0].length, entry.ownRanges))
       : rawQuoteMatches;
@@ -2026,7 +2032,7 @@ function auditPolishTypography(
       rawDashHits.push({ start, token });
     };
 
-    if (masked.includes('-')) {
+    if (polish && masked.includes('-')) {
       for (const m of masked.matchAll(/(?<=\S)[ \u00A0]-[ \u00A0](?=\S)/g)) {
         addDashHit(m.index!, ' - ');
       }
@@ -2106,7 +2112,7 @@ function auditPolishTypography(
     }
 
     // 4. Opt-in grouped check: missing NBSP after single-letter conjunctions/prepositions (a, i, o, u, w, z)
-    if (options?.includeOrphanSpaces) {
+    if (polish && options?.includeOrphanSpaces) {
       const rawOrphanHits: Array<{ start: number; letter: string }> = [];
       for (const m of masked.matchAll(/(?<=^|[\s(„«])([aiouwzAIOUWZ]) (?=\S)/gu)) {
         const start = m.index!;
@@ -2414,16 +2420,17 @@ function auditZeroWidthCharacters(entries: FlatParagraphEntry[]): LegalAuditFind
 function auditPreSend(
   entries: FlatParagraphEntry[],
   mode: WorkMode,
-  options?: LegalAuditOptions
+  options: LegalAuditOptions | undefined,
+  polish: boolean,
 ): { findings: LegalAuditFinding[]; reviewSuppressed: number } {
-  const typography = auditPolishTypography(entries, mode, options);
+  const typography = auditTypography(entries, mode, options, polish);
   return {
     findings: [
-      ...auditPlaceholders(entries),
+      ...auditPlaceholders(entries, polish),
       ...auditEmojis(entries),
       ...auditBidiControls(entries),
       ...auditZeroWidthCharacters(entries),
-      ...auditConfusablePairs(entries),
+      ...(polish ? auditConfusablePairs(entries) : []),
       ...typography.findings,
       ...auditHyperlinksAndUrls(entries),
     ],
@@ -2442,6 +2449,10 @@ export function runLegalAudit(
     options?.ownAuthors && options.ownAuthors.length > 0 ? options.ownAuthors : ['Asystent'],
   );
   const entries = flattenParagraphs(model.blocks, ownAuthors);
+  // The rules about defined terms, § references, party roles, citations and Polish punctuation know only Polish. On another
+  // language they would report nonsense or a false "all clear", so they are not run, and the report says so.
+  const polish = isPolishText(entries.map((entry) => entry.text));
+  if (!polish) checks = checks.filter((check) => check === 'pre_send');
   const stableIdByAnchor = new Map<string, string>();
   for (const entry of entries) {
     if (entry.stableId) stableIdByAnchor.set(entry.anchorId, entry.stableId);
@@ -2469,7 +2480,7 @@ export function runLegalAudit(
     findings.push(...auditCitations(model, entries, ownAuthors));
   }
   if (checks.includes('pre_send')) {
-    const pre = auditPreSend(entries, model.mode, options);
+    const pre = auditPreSend(entries, model.mode, options, polish);
     findings.push(...pre.findings);
     reviewSuppressed = pre.reviewSuppressed;
   }
@@ -2499,6 +2510,7 @@ export function runLegalAudit(
     docRevision: model.docRevision,
     generatedAt: new Date().toISOString(),
     checksRun: checks,
+    ...(polish ? {} : { documentLanguage: 'other' as const }),
     mode: model.mode,
     ...(options?.includeOrphanSpaces === true ? { includeOrphanSpaces: true } : {}),
     crossRefSummary,

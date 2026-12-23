@@ -30,6 +30,7 @@ import {
   type CleanExportBlockKind,
   type ReviewHandoffExportInfo,
 } from './inspector/inspector-format';
+import { t, useLang } from '../i18n';
 
 export type { ReviewHandoffExportInfo };
 
@@ -125,6 +126,7 @@ function InspectorPanelImpl({
   editorHasFocus = false,
   lawyerTasksProps,
 }: InspectorPanelProps) {
+  useLang(); // memo: re-render when the interface language changes
   const trackedChanges = useMemo(
     () => collapseCompanionParagraphMarks(rawTrackedChanges),
     [rawTrackedChanges],
@@ -133,7 +135,9 @@ function InspectorPanelImpl({
   const [uncontrolledAuthor, setUncontrolledAuthor] = useState<string>('');
   const [uncontrolledSearch, setUncontrolledSearch] = useState<string>('');
   const [uncontrolledAutoAdvance, setUncontrolledAutoAdvance] = useState<boolean>(true);
-  const [auditFilter, setAuditFilter] = useState<'all' | AuditCheckType>('all');
+  const [chosenAuditFilter, setAuditFilter] = useState<'all' | AuditCheckType>('all');
+  // A document that is not in Polish has only the general checks, so there are no categories to choose from.
+  const auditFilter = audit?.documentLanguage === 'other' ? 'all' : chosenAuditFilter;
   // null = follow the Hub report (it records whether the orphan-space check ran); boolean = user's pending choice.
   const [orphanSpacesChoice, setOrphanSpacesChoice] = useState<boolean | null>(null);
   const [filterDrawerOpen, setFilterDrawerOpen] = useState<boolean>(
@@ -356,7 +360,7 @@ function InspectorPanelImpl({
 
   return (
     <aside
-      aria-label="Panel zmian i audytu prawniczego"
+      aria-label={t('Panel zmian i audytu prawniczego')}
       data-testid="inspector-panel"
       style={width ? ({ '--inspector-width': `${width}px` } as CSSProperties) : undefined}
       className="inspector-pane shrink-0 bg-bar border-t md:border-t-0 md:border-l border-rule flex flex-col overflow-hidden"

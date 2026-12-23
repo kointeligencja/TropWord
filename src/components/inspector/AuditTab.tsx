@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { ArrowUpRight, ChevronDown, ChevronRight, Scale } from 'lucide-react';
 import { humanLocationLabel, useAnchorLabeler } from '../para-label';
 import { isActionableAuditFinding } from '../../core/legal-audit';
-import { polishCount } from '../../core/polish';
 import type {
   AuditCheckType,
   LegalAuditFinding,
@@ -11,6 +10,7 @@ import type {
   LegalAuditRuleId,
 } from '../../core/types';
 import { formatCheckBadge } from './inspector-format';
+import { countText, msg, t, tm } from '../../i18n';
 
 interface AuditTabProps {
   audit: LegalAuditReport | null;
@@ -25,22 +25,18 @@ interface AuditTabProps {
 }
 
 const TYPOGRAPHY_GROUP_LABELS: Partial<Record<LegalAuditRuleId, string>> = {
-  typography_double_space: 'Podwójne spacje',
-  typography_dash: 'Łącznik (-) zamiast półpauzy (–)',
-  typography_quotes: 'Cudzysłowy proste zamiast polskich („…”)',
-  typography_orphans: 'Brak twardych spacji po spójnikach',
+  typography_double_space: msg('Podwójne spacje'),
+  typography_dash: msg('Łącznik (-) zamiast półpauzy (–)'),
+  typography_quotes: msg('Cudzysłowy proste zamiast polskich („…”)'),
+  typography_orphans: msg('Brak twardych spacji po spójnikach'),
 };
 
 function isTypographyRule(ruleId?: LegalAuditRuleId): ruleId is LegalAuditRuleId {
   return Boolean(ruleId && ruleId in TYPOGRAPHY_GROUP_LABELS);
 }
 
-function formatParagraphCountPl(count: number): string {
-  if (count === 1) return '1 akapit';
-  const mod10 = count % 10;
-  const mod100 = count % 100;
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} akapity`;
-  return `${count} akapitów`;
+function formatParagraphCount(count: number): string {
+  return countText(count, 'akapit', 'akapity', 'akapitów');
 }
 
 /** Audit tab body: category pills, options, actionable findings on top, collapsed Informacyjne i typografia accordion below. */
@@ -105,14 +101,14 @@ export function AuditTab({
     const isCosmetic = !isProblem && !isCheck && isTypographyRule(finding.ruleId);
 
     const severityLabel = finding.isAutoNumberedUnchecked
-      ? 'Niesprawdzone · numeracja automatyczna'
+      ? t('Niesprawdzone · numeracja automatyczna')
       : isProblem
-        ? 'Błąd'
+        ? t('Błąd')
         : isCheck
-          ? 'Do oceny'
+          ? t('Do oceny')
           : isCosmetic
-            ? 'Kosmetyka'
-            : 'Informacja';
+            ? t('Kosmetyka')
+            : t('Informacja');
 
     const severityClass = isProblem
       ? 'text-danger'
@@ -156,15 +152,15 @@ export function AuditTab({
         </div>
 
         <p className="mt-1 text-label font-medium text-heading leading-snug">
-          {finding.title}
+          {tm(finding.title)}
         </p>
         <p className="mt-0.5 text-meta text-muted leading-relaxed whitespace-break-spaces">
-          {finding.description}
+          {tm(finding.description)}
         </p>
         {finding.why && (
           <p className="mt-1 text-meta text-muted leading-relaxed">
-            <span className="font-medium text-ink">Dlaczego: </span>
-            {finding.why}
+            <span className="font-medium text-ink">{t('Dlaczego:')}{' '}</span>
+            {tm(finding.why)}
           </p>
         )}
         {finding.excerpt && (
@@ -180,12 +176,14 @@ export function AuditTab({
         {!finding.verification && finding.needsVerification && (
           <p className="mt-1 inline-flex items-center gap-1.5 text-meta text-gap font-medium">
             <span className="trop-dot bg-gap-dot" aria-hidden="true" />
-            <span>do sprawdzenia: nic nie sprawdzono</span>
+            <span>{t('do sprawdzenia: nic nie sprawdzono')}</span>
           </p>
         )}
       </button>
     );
   };
+
+  const polishDocument = audit?.documentLanguage !== 'other';
 
   return (
         <div role="tabpanel" className="flex-1 flex flex-col overflow-hidden">
@@ -194,19 +192,19 @@ export function AuditTab({
             <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
-                  { key: 'all', label: 'Wszystkie' },
-                  { key: 'definitions', label: 'Definicje' },
-                  { key: 'cross_refs', label: 'Odesłania' },
-                  { key: 'citations', label: 'Cytowania' },
-                  { key: 'pre_send', label: 'Przed wysłaniem' },
+                  { key: 'all', label: t('Wszystkie') },
+                  { key: 'definitions', label: t('Definicje') },
+                  { key: 'cross_refs', label: t('Odesłania') },
+                  { key: 'citations', label: t('Cytowania') },
+                  { key: 'pre_send', label: t('Przed wysłaniem') },
                 ] as const
-              ).map((tab) => {
+              ).filter((tab) => polishDocument || tab.key === 'all').map((tab) => {
                 const count = categoryCounts.actionable[tab.key];
                 const infoCount = categoryCounts.info[tab.key];
                 const title =
                   infoCount > 0
-                    ? `${tab.label}: ${count} do sprawdzenia, ${infoCount} informacyjnych (zwinięte na dole)`
-                    : `${tab.label}: ${count} do sprawdzenia`;
+                    ? t`${tab.label}: ${count} do sprawdzenia, ${infoCount} informacyjnych (zwinięte na dole)`
+                    : t`${tab.label}: ${count} do sprawdzenia`;
                 return (
                   <button
                     key={tab.key}
@@ -227,7 +225,7 @@ export function AuditTab({
             </div>
 
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted">
-              <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              {polishDocument && <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={auditIncludeOrphanSpaces}
@@ -239,18 +237,23 @@ export function AuditTab({
                   data-testid="audit-orphan-spaces-toggle"
                   className="w-3.5 h-3.5 rounded-ui accent-[var(--primary)] shrink-0"
                 />
-                <span>Sprawdzaj spójniki (twarde spacje)</span>
-              </label>
+                <span>{t('Sprawdzaj spójniki (twarde spacje)')}</span>
+              </label>}
             </div>
           </div>
 
           <div className="flex-1 overflow-y-auto px-2.5 py-2 space-y-2">
+            {!polishDocument && (
+              <p data-testid="audit-language-note" className="px-3 py-2 bg-surface border border-rule rounded-ui text-meta text-ink leading-relaxed">
+                {t('Ten dokument nie jest po polsku, więc audyt sprawdza tylko: puste pola szablonu, podwójne spacje, linki, emoji i ukryte znaki. Definicji, odesłań, cytowań i ról stron nie sprawdzono.')}
+              </p>
+            )}
             {/* ADR-043 factual cross-reference coverage sentence */}
-            {audit?.crossRefSummary &&
+            {polishDocument && audit?.crossRefSummary &&
               (auditFilter === 'all' || auditFilter === 'cross_refs') && (
                 <div className="px-3 py-2 bg-surface border border-rule rounded-ui text-meta text-ink leading-relaxed">
-                  <span className="font-medium text-heading">Odesłania: </span>
-                  <span>{audit.crossRefSummary.summarySentence}</span>
+                  <span className="font-medium text-heading">{t('Odesłania:')}{' '}</span>
+                  <span>{tm(audit.crossRefSummary.summarySentence)}</span>
                 </div>
               )}
 
@@ -261,28 +264,25 @@ export function AuditTab({
                 <p
                   data-testid="audit-review-suppressed-note"
                   className="px-3 py-1.5 bg-surface/70 border border-rule rounded-ui text-[11px] text-muted leading-relaxed"
-                >
-                  Tryb „Recenzja umowy”: pominięto{' '}
-                  {polishCount(
+                >{t('Tryb „Recenzja umowy”: pominięto')}{' '}
+                  {countText(
                     reviewSuppressed,
                     'uwagę typograficzną',
                     'uwagi typograficzne',
                     'uwag typograficznych',
-                  )}{' '}
-                  w tekście drugiej strony (program sprawdza tylko Twoje propozycje).
-                </p>
+                  )}{' '}{t('w tekście drugiej strony (program sprawdza tylko Twoje propozycje).')}</p>
               )}
 
             {actionableFindings.length === 0 ? (
               <div className="px-4 py-6 text-center space-y-1.5">
                 <Scale className="w-5 h-5 text-confirm mx-auto" aria-hidden="true" />
                 <p className="text-ui font-medium text-heading">
-                  {infoFindings.length > 0 ? 'Brak błędów i uwag do oceny' : 'Brak wykrytych uwag'}
+                  {infoFindings.length > 0 ? t('Brak błędów i uwag do oceny') : t('Brak wykrytych uwag')}
                 </p>
                 <p className="text-label text-muted">
                   {infoFindings.length > 0
-                    ? 'W tej kategorii nie znaleziono błędów ani ostrzeżeń. Pozostałe informacje są zwinięte poniżej.'
-                    : 'W wybranej kategorii nie znaleziono niespójności w aktualnej rewizji dokumentu.'}
+                    ? t('W tej kategorii nie znaleziono błędów ani ostrzeżeń. Pozostałe informacje są zwinięte poniżej.')
+                    : t('W wybranej kategorii nie znaleziono niespójności w aktualnej rewizji dokumentu.')}
                 </p>
               </div>
             ) : (
@@ -307,19 +307,18 @@ export function AuditTab({
                     ) : (
                       <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     )}
-                    <span className="truncate font-medium text-ink">
-                      Informacyjne i typografia ({infoFindings.length})
+                    <span className="truncate font-medium text-ink">{t('Informacyjne i typografia (')}{infoFindings.length})
                     </span>
                   </span>
                   <span className="text-[11px] shrink-0">
-                    {infoExpanded ? 'Ukryj' : 'Pokaż'}
+                    {infoExpanded ? t('Ukryj') : t('Pokaż')}
                   </span>
                 </summary>
 
                 <div className="space-y-1.5 pt-1.5">
                   {groupedTypography.map(([ruleId, items]) => {
                     const isRuleOpen = Boolean(expandedTypoRules[ruleId]);
-                    const groupLabel = TYPOGRAPHY_GROUP_LABELS[ruleId] ?? ruleId;
+                    const groupLabel = t(TYPOGRAPHY_GROUP_LABELS[ruleId] ?? ruleId);
                     return (
                       <div
                         key={ruleId}
@@ -338,7 +337,7 @@ export function AuditTab({
                             <span className="trop-dot bg-neutral-dot shrink-0" aria-hidden="true" />
                             <span className="font-medium text-heading truncate">{groupLabel}</span>
                             <span className="text-muted tabular-nums shrink-0">
-                              · {formatParagraphCountPl(items.length)}
+                              · {formatParagraphCount(items.length)}
                             </span>
                           </span>
                           {isRuleOpen ? (
@@ -362,7 +361,7 @@ export function AuditTab({
                                   <span className="font-mono text-muted">
                                     {humanLocationLabel(item.locationLabel, item.anchorId, anchorLabel)}
                                   </span>
-                                  <p className="text-ink leading-snug">{item.title}</p>
+                                  <p className="text-ink leading-snug">{tm(item.title)}</p>
                                   {item.excerpt && (
                                     <p className="mt-0.5 text-muted doc-prose italic line-clamp-1">
                                       {item.excerpt}

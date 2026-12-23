@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Command, Search, X } from 'lucide-react';
+import { t } from '../i18n';
 
 export interface CommandPaletteItem {
   id: string;
@@ -63,7 +64,7 @@ export function CommandPaletteModal({ items, onClose }: CommandPaletteModalProps
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Paleta poleceń"
+      aria-label={t('Paleta poleceń')}
       data-testid="command-palette-modal"
       className="fixed inset-0 z-50 bg-scrim flex items-start justify-center pt-[14vh] p-4"
       onClick={(e) => {
@@ -97,8 +98,8 @@ export function CommandPaletteModal({ items, onClose }: CommandPaletteModalProps
                 executeItem(filtered[activeIndex] ?? filtered[0]);
               }
             }}
-            placeholder="Wpisz polecenie lub szukaj akcji…"
-            aria-label="Szukaj polecenia"
+            placeholder={t('Wpisz polecenie lub szukaj akcji…')}
+            aria-label={t('Szukaj polecenia')}
             data-testid="command-palette-input"
             className="flex-1 min-w-0 bg-transparent text-ui text-ink placeholder:text-muted focus:outline-none"
           />
@@ -106,7 +107,7 @@ export function CommandPaletteModal({ items, onClose }: CommandPaletteModalProps
             <button
               type="button"
               onClick={() => setQuery('')}
-              aria-label="Wyczyść szukanie poleceń"
+              aria-label={t('Wyczyść szukanie poleceń')}
               className="p-1 text-muted hover:text-ink hover:bg-selected rounded-ui transition-colors"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
@@ -119,12 +120,11 @@ export function CommandPaletteModal({ items, onClose }: CommandPaletteModalProps
 
         <div
           role="listbox"
-          aria-label="Lista poleceń"
+          aria-label={t('Lista poleceń')}
           className="max-h-80 overflow-y-auto p-1.5 space-y-0.5"
         >
           {filtered.length === 0 ? (
-            <div className="px-4 py-8 text-center text-label text-muted">
-              Brak poleceń pasujących do „{query}”.
+            <div className="px-4 py-8 text-center text-label text-muted">{t('Brak poleceń pasujących do „')}{query}”.
             </div>
           ) : (
             filtered.map((item, idx) => {
@@ -147,9 +147,7 @@ export function CommandPaletteModal({ items, onClose }: CommandPaletteModalProps
                     <div className="flex items-center gap-2">
                       <span className="text-label font-medium truncate">{item.label}</span>
                       {item.active && (
-                        <span className="text-[11px] px-1.5 py-0.25 rounded-full bg-check-soft text-check font-medium shrink-0">
-                          włączone
-                        </span>
+                        <span className="text-[11px] px-1.5 py-0.25 rounded-full bg-check-soft text-check font-medium shrink-0">{t('włączone')}</span>
                       )}
                     </div>
                     {item.description && (
@@ -170,9 +168,9 @@ export function CommandPaletteModal({ items, onClose }: CommandPaletteModalProps
         <div className="px-3.5 py-2 bg-bar border-t border-rule flex items-center justify-between text-[11px] text-muted">
           <span className="inline-flex items-center gap-1.5">
             <Command className="w-3 h-3" aria-hidden="true" />
-            <span>Szybkie polecenia TropWord</span>
+            <span>{t('Szybkie polecenia TropWord')}</span>
           </span>
-          <span className="font-mono">↑↓ wybierz · Enter uruchom</span>
+          <span className="font-mono">{t('↑↓ wybierz · Enter uruchom')}</span>
         </div>
       </div>
     </div>

@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import type { CommentThread, TrackedChangeSummary } from '../core/types';
 import { trackedChangePlaceholder } from '../core/legal-audit';
-import { polishCount } from '../core/polish';
+import { authorLabel, countText, t, tm } from '../i18n';
 
 interface RedlinePreviewPanelProps {
   fileName: string;
@@ -40,12 +40,12 @@ export function redlineChangePlaceholder(change: TrackedChangeSummary): string |
   const base = trackedChangePlaceholder(change);
   if (base) return base;
   if (change.kind === 'insert_paragraph') {
-    return 'Wstawienie nowego akapitu';
+    return t('Wstawienie nowego akapitu');
   }
   if (change.kind === 'edit') {
-    return 'Zmiana znacznika akapitu lub formatowania';
+    return t('Zmiana znacznika akapitu lub formatowania');
   }
-  return 'Usunięcie znacznika lub pustego fragmentu';
+  return t('Usunięcie znacznika lub pustego fragmentu');
 }
 
 export function RedlinePreviewPanel({
@@ -117,7 +117,7 @@ export function RedlinePreviewPanel({
 
   return (
     <aside
-      aria-label={`Różnice w porównaniu ${fileName}`}
+      aria-label={t`Różnice w porównaniu ${fileName}`}
       data-testid="redline-preview-panel"
       style={width ? ({ '--inspector-width': `${width}px` } as CSSProperties) : undefined}
       className="inspector-pane shrink-0 bg-paper border-t md:border-t-0 md:border-l border-rule flex flex-col min-h-0 overflow-hidden"
@@ -126,10 +126,10 @@ export function RedlinePreviewPanel({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Eye className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />
-            <h2 className="text-ui font-medium text-heading truncate">Różnice w porównaniu</h2>
+            <h2 className="text-ui font-medium text-heading truncate">{t('Różnice w porównaniu')}</h2>
           </div>
           <span className="text-meta text-muted tabular-nums shrink-0">
-            {polishCount(visibleChanges.length, 'różnica', 'różnice', 'różnic')}
+            {countText(visibleChanges.length, 'różnica', 'różnice', 'różnic')}
           </span>
         </div>
 
@@ -140,15 +140,15 @@ export function RedlinePreviewPanel({
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Szukaj w różnicach…"
-              aria-label="Szukaj w różnicach porównania"
+              placeholder={t('Szukaj w różnicach…')}
+              aria-label={t('Szukaj w różnicach porównania')}
               className="w-full pl-8 pr-7 py-1.5 text-label field"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch('')}
-                aria-label="Wyczyść szukanie"
+                aria-label={t('Wyczyść szukanie')}
                 className="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 text-muted hover:text-ink rounded-ui"
               >
                 <X className="w-3 h-3" aria-hidden="true" />
@@ -160,8 +160,8 @@ export function RedlinePreviewPanel({
             type="button"
             disabled={visibleChanges.length === 0}
             onClick={() => stepChange('prev')}
-            title="Poprzednia różnica (K)"
-            aria-label="Poprzednia różnica"
+            title={t('Poprzednia różnica (K)')}
+            aria-label={t('Poprzednia różnica')}
             className="p-1.5 action-secondary disabled:opacity-40"
           >
             <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
@@ -170,8 +170,8 @@ export function RedlinePreviewPanel({
             type="button"
             disabled={visibleChanges.length === 0}
             onClick={() => stepChange('next')}
-            title="Następna różnica (J)"
-            aria-label="Następna różnica"
+            title={t('Następna różnica (J)')}
+            aria-label={t('Następna różnica')}
             className="p-1.5 action-secondary disabled:opacity-40"
           >
             <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -188,8 +188,7 @@ export function RedlinePreviewPanel({
                   ? 'bg-selected text-ink border-edge font-medium'
                   : 'bg-surface text-muted border-rule hover:text-ink'
               }`}
-            >
-              Wszyscy ({trackedChanges.length})
+            >{t('Wszyscy (')}{trackedChanges.length})
             </button>
             {authors.map(([author, count]) => (
               <button
@@ -202,7 +201,7 @@ export function RedlinePreviewPanel({
                     : 'bg-surface text-muted border-rule hover:text-ink'
                 }`}
               >
-                {author} ({count})
+                {authorLabel(author)} ({count})
               </button>
             ))}
           </div>
@@ -210,7 +209,7 @@ export function RedlinePreviewPanel({
 
         {activeIdx >= 0 && (
           <div className="text-meta text-muted tabular-nums">
-            {`Wybrana różnica: ${activeIdx + 1} z ${visibleChanges.length} (skróty J / K)`}
+            {t`Wybrana różnica: ${activeIdx + 1} z ${visibleChanges.length} (skróty J / K)`}
           </div>
         )}
       </div>
@@ -219,13 +218,13 @@ export function RedlinePreviewPanel({
         {visibleChanges.length === 0 ? (
           <div className="p-4 bg-surface border border-rule rounded-ui text-label text-muted text-center">
             {trackedChanges.length === 0
-              ? 'Plik porównania nie zawiera żadnych wykrytych różnic.'
-              : 'Brak różnic pasujących do bieżącego filtra.'}
+              ? t('Plik porównania nie zawiera żadnych wykrytych różnic.')
+              : t('Brak różnic pasujących do bieżącego filtra.')}
           </div>
         ) : (
           visibleChanges.map((change) => {
             const isSelected = change.changeId === activeChangeId;
-            const placeholder = redlineChangePlaceholder(change);
+            const placeholder = tm(redlineChangePlaceholder(change));
             return (
               <button
                 key={change.changeId}
@@ -240,7 +239,7 @@ export function RedlinePreviewPanel({
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 text-meta text-muted">
-                  <span className="font-medium text-ink truncate">{change.author || 'Porównanie'}</span>
+                  <span className="font-medium text-ink truncate">{change.author || t('Porównanie')}</span>
                   <span className="font-mono shrink-0" title={humanLocationLabel(change.locationLabel, change.anchorId)} data-anchor-id={change.anchorId}>{humanLocationLabel(change.locationLabel, change.anchorId)}</span>
                 </div>
                 {change.oldText && (
@@ -265,7 +264,7 @@ export function RedlinePreviewPanel({
           <div className="pt-3 mt-3 border-t border-rule space-y-2">
             <div className="flex items-center gap-1.5 text-label font-medium text-heading">
               <MessageSquare className="w-3.5 h-3.5 text-muted" aria-hidden="true" />
-              <span>{`Komentarze w pliku (${comments.length})`}</span>
+              <span>{t`Komentarze w pliku (${comments.length})`}</span>
             </div>
             {comments.map((cm) => (
               <button
@@ -275,7 +274,7 @@ export function RedlinePreviewPanel({
                 className="w-full text-left p-2.5 rounded-ui border border-rule bg-surface hover:bg-selected/50 space-y-1 transition-colors"
               >
                 <div className="flex items-center justify-between gap-2 text-meta text-muted">
-                  <span className="font-medium text-ink truncate">{cm.author}</span>
+                  <span className="font-medium text-ink truncate">{authorLabel(cm.author)}</span>
                   <span className="font-mono shrink-0" title={humanAnchorLabel(cm.anchorId)} data-anchor-id={cm.anchorId}>{humanAnchorLabel(cm.anchorId)}</span>
                 </div>
                 <p className="text-label text-ink break-words">{cm.body}</p>
@@ -285,9 +284,7 @@ export function RedlinePreviewPanel({
         )}
       </div>
 
-      <div className="px-4 py-2.5 border-t border-rule bg-surface text-meta text-muted shrink-0">
-        Podgląd porównania tylko do odczytu — bez akceptowania, odrzucania i zapisu kopii roboczej.
-      </div>
+      <div className="px-4 py-2.5 border-t border-rule bg-surface text-meta text-muted shrink-0">{t('Podgląd porównania tylko do odczytu — bez akceptowania, odrzucania i zapisu kopii roboczej.')}</div>
     </aside>
   );
 }

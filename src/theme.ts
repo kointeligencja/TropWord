@@ -1,6 +1,8 @@
 // Shared theme preference helper matching Trop (trop-v2/src/theme.ts).
 // Uses the same localStorage key ('trop:theme') and <html data-theme="light|dark"> contract.
 
+import { t } from './i18n';
+
 export const THEME_STORAGE_KEY = 'trop:theme';
 
 export type ThemePreference = 'light' | 'dark';
@@ -46,5 +48,5 @@ export function toggleThemePreference(): ThemePreference {
 }
 
 export function themeToggleLabel(isDark: boolean): string {
-  return isDark ? 'Przełącz na jasny wygląd' : 'Przełącz na ciemny wygląd';
+  return isDark ? t('Przełącz na jasny wygląd') : t('Przełącz na ciemny wygląd');
 }

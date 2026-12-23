@@ -31,32 +31,30 @@ import type { RedlinePreviewHandle } from './components/RedlinePreviewView';
 
 /** R3g: input refused in the old document while a switch was in progress (it is in no document). */
 export const SWITCH_DROPPED_MESSAGE = (count: number) =>
-  `Nie przyjęto znaków wpisanych podczas przełączania dokumentu (liczba odrzuconych naciśnięć klawiszy, wpisanych tekstów, wklejeń lub upuszczeń: ${count}). Tych znaków nie ma w żadnym dokumencie; jeśli były potrzebne, otwórz poprzedni dokument i wpisz je ponownie.`;
+  t`Nie przyjęto znaków wpisanych podczas przełączania dokumentu (liczba odrzuconych naciśnięć klawiszy, wpisanych tekstów, wklejeń lub upuszczeń: ${count}). Tych znaków nie ma w żadnym dokumencie; jeśli były potrzebne, otwórz poprzedni dokument i wpisz je ponownie.`;
 
 /** R3h item 2: an action that reads the hub's copy, refused because the window's edits are not in the hub yet. */
 export const FLUSH_REFUSED_MESSAGE = (action: string) =>
-  `${action}: poprawki z okna nie są jeszcze zapisane w Hubie (zapis nie powiódł się albo okno pokazuje konflikt), więc wynik by ich nie zawierał. Poczekaj na „Poprawki zapisane w Hubie” i spróbuj ponownie.`;
+  t`${action}: poprawki z okna nie są jeszcze zapisane w Hubie (zapis nie powiódł się albo okno pokazuje konflikt), więc wynik by ich nie zawierał. Poczekaj na „Poprawki zapisane w Hubie” i spróbuj ponownie.`;
 
 /** R3h item 5: input on the connecting screen (before the window listens). */
 export const CONNECTING_DROPPED_MESSAGE = (count: number) =>
-  `Nie przyjęto znaków wpisanych podczas łączenia z Hubem (liczba odrzuconych naciśnięć klawiszy, wpisanych tekstów, wklejeń lub upuszczeń: ${count}). Wpisz je ponownie w dokumencie.`;
+  t`Nie przyjęto znaków wpisanych podczas łączenia z Hubem (liczba odrzuconych naciśnięć klawiszy, wpisanych tekstów, wklejeń lub upuszczeń: ${count}). Wpisz je ponownie w dokumencie.`;
 
 /** QA P1-3: "Przeładuj z dysku" while the editor window holds the lawyer's unsaved edits. */
 export const RELOAD_WINDOW_EDITS_WARNING =
-  'Uwaga: w oknie edytora są niezapisane poprawki prawnika (wpisane w tym oknie, jeszcze nieprzyjęte przez Hub). '
-  + 'Przeładowanie z dysku je usunie i nie da się ich potem odzyskać. Jeśli chcesz je zachować, anuluj i najpierw '
-  + 'pobierz swoją wersję z okna (przycisk „Pobierz moją wersję (.docx)”) albo zapisz sesję jako kopię.';
+  msg('Uwaga: w oknie edytora są niezapisane poprawki prawnika (wpisane w tym oknie, jeszcze nieprzyjęte przez Hub). Przeładowanie z dysku je usunie i nie da się ich potem odzyskać. Jeśli chcesz je zachować, anuluj i najpierw pobierz swoją wersję z okna (przycisk „Pobierz moją wersję (.docx)”) albo zapisz sesję jako kopię.');
 
 /** QA P1-3: the confirmation text for "Przeładuj z dysku". `hubMessage`: the hub's 409 about Assistant changes (null
  * before the hub was asked); `windowEdits`: the editor window holds the lawyer's unsaved edits.
  */
 export function reloadFromDiskQuestion(windowEdits: boolean, hubMessage: string | null): string {
   if (hubMessage === null) {
-    return `${RELOAD_WINDOW_EDITS_WARNING}\n\nPrzeładować dokument z dysku i odrzucić niezapisane poprawki z okna?`;
+    return t`${t(RELOAD_WINDOW_EDITS_WARNING)}\n\nPrzeładować dokument z dysku i odrzucić niezapisane poprawki z okna?`;
   }
   return windowEdits
-    ? `${hubMessage}\n\n${RELOAD_WINDOW_EDITS_WARNING}\n\nPrzeładować z dysku i odrzucić te zmiany oraz niezapisane poprawki z okna?`
-    : `${hubMessage}\n\nPrzeładować z dysku i odrzucić te zmiany?`;
+    ? t`${tm(hubMessage)}\n\n${t(RELOAD_WINDOW_EDITS_WARNING)}\n\nPrzeładować z dysku i odrzucić te zmiany oraz niezapisane poprawki z okna?`
+    : t`${tm(hubMessage)}\n\nPrzeładować z dysku i odrzucić te zmiany?`;
 }
 
 /**
@@ -64,15 +62,15 @@ export function reloadFromDiskQuestion(windowEdits: boolean, hubMessage: string 
  * disk). Never claims unsaved window edits exist when the window holds none.
  */
 export function hubSessionReopenFailedMessage(fileName: string, detail: string, hasWindowEdits: boolean): string {
-  const head = `Hub TropWord został zrestartowany i nie udało się ponownie otworzyć dokumentu „${fileName}”${detail ? ` (${detail})` : ''}.`;
+  const head = t`Hub TropWord został zrestartowany i nie udało się ponownie otworzyć dokumentu „${fileName}”${detail ? ` (${detail})` : ''}.`;
   return hasWindowEdits
-    ? `${head} Twoje poprawki z okna nie zostały zapisane: pobierz swoją wersję z okna (.docx) i otwórz dokument ponownie z listy.`
-    : `${head} W tym oknie nie ma niezapisanych poprawek, ale sesja w Hubie nie jest otwarta — możesz pobrać kopię z okna (.docx) albo otworzyć inny dokument z listy.`;
+    ? t`${head} Twoje poprawki z okna nie zostały zapisane: pobierz swoją wersję z okna (.docx) i otwórz dokument ponownie z listy.`
+    : t`${head} W tym oknie nie ma niezapisanych poprawek, ale sesja w Hubie nie jest otwarta — możesz pobrać kopię z okna (.docx) albo otworzyć inny dokument z listy.`;
 }
 
 /** QA P2: one notice after accepting several Assistant changes at once (the single-change notice stays unchanged). */
 export const ACCEPTED_MANY_MESSAGE = (count: number) =>
-  `Przyjęto ${polishCount(count, 'zmianę', 'zmiany', 'zmian')}. ${count === 1 ? 'Decyzja została zapisana' : 'Decyzje zostały zapisane'} w historii dokumentu.`;
+  t`Przyjęto ${countText(count, 'zmianę', 'zmiany', 'zmian')}. ${count === 1 ? t('Decyzja została zapisana') : t('Decyzje zostały zapisane')} w historii dokumentu.`;
 
 /** R3h item 4: the document the window last showed (this tab only); a reload reopens it. */
 const WINDOW_DOC_KEY = 'lexdocx.window.docId';
@@ -107,7 +105,7 @@ const readWindowDoc = () => {
 };
 
 /** R3f item B: the folio window could not save its pending edits; the document is not left. */
-export const LEAVE_REFUSED_MESSAGE = 'Nie opuszczono dokumentu: poprawek z okna nie udało się zapisać w Hubie (Hub nie potwierdził zapisu albo okno pokazuje konflikt). Zostajesz w tym dokumencie, żeby poprawki nie zniknęły; pobierz swoją wersję albo spróbuj ponownie.';
+export const LEAVE_REFUSED_MESSAGE = msg('Nie opuszczono dokumentu: poprawek z okna nie udało się zapisać w Hubie (Hub nie potwierdził zapisu albo okno pokazuje konflikt). Zostajesz w tym dokumencie, żeby poprawki nie zniknęły; pobierz swoją wersję albo spróbuj ponownie.');
 
 const FolioDocumentView = lazy(() => import('./components/FolioDocumentView').then((m) => ({ default: m.FolioDocumentView })));
 const RedlinePreviewView = lazy(() => import('./components/RedlinePreviewView').then((m) => ({ default: m.RedlinePreviewView })));
@@ -126,7 +124,6 @@ const CommandPaletteModal = lazy(() => import('./components/CommandPaletteModal'
 import { isEditableTarget } from './components/review-flow';
 import { useReviewFlow } from './components/useReviewFlow';
 import { useStableHandler } from './components/useStableHandler';
-import { polishCount } from './core/polish';
 import { formatSelectionReference, formatTasksForAssistant } from './core/lawyer-tasks';
 import type { CapturedBodySelection } from './components/selection-capture';
 import type { LawyerTasksSectionProps, TaskComposerTarget } from './components/inspector/LawyerTasksSection';
@@ -145,9 +142,11 @@ import { useModalFlags } from './app/useModalFlags';
 import { AnchorLabelContext, makeAnchorLabeler } from './components/para-label';
 import { EmptyWorkspaceView } from './components/EmptyWorkspaceView';
 import { useWorkspaceFiles } from './app/useWorkspaceFiles';
+import { countText, msg, setLang, t, tm, useLang } from './i18n';
 
 
 export default function App() {
+  const lang = useLang();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [emptyWorkspaceError, setEmptyWorkspaceError] = useState<string | null>(null);
@@ -423,7 +422,7 @@ export default function App() {
         setReloadNonce((n) => n + 1); // another hub process: install its copy afresh
       } else if (view) {
         void view.syncToRevision(session.model.docRevision).catch((error: unknown) =>
-          notify(error instanceof Error ? error.message : 'Nie udało się wczytać wersji z Hubu.', 'error'));
+          notify(error instanceof Error ? error.message : t('Nie udało się wczytać wersji z Hubu.'), 'error'));
       }
       return;
     }
@@ -445,8 +444,8 @@ export default function App() {
     if (!hubSessionLost || isReopeningSession) return;
     const hasWindowEdits = (windowReady && folioRef.current?.hasUnsavedWindowEdits()) || false;
     if (hasWindowEdits && !window.confirm(
-      'Ponowne otwarcie wczyta dokument z sesji zapisanej przez Hub. Niezapisane poprawki z tego okna zostaną utracone. '
-      + 'Jeśli chcesz je zachować, anuluj i najpierw pobierz swoją wersję z okna (.docx). Otworzyć dokument ponownie?',
+      t('Ponowne otwarcie wczyta dokument z sesji zapisanej przez Hub. Niezapisane poprawki z tego okna zostaną utracone. ')
+      + t('Jeśli chcesz je zachować, anuluj i najpierw pobierz swoją wersję z okna (.docx). Otworzyć dokument ponownie?'),
     )) return;
     await reopenLostSession(hubSessionLost);
   };
@@ -454,7 +453,7 @@ export default function App() {
   const handleDownloadWindowVersion = async () => {
     const bytes = windowReady ? await folioRef.current?.exportCurrentBytes() : null;
     if (!bytes) {
-      notify('Okno nie ma wersji do pobrania (dokument nie jest otwarty w edytorze).', 'error');
+      notify(t('Okno nie ma wersji do pobrania (dokument nie jest otwarty w edytorze).'), 'error');
       return;
     }
     const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
@@ -578,7 +577,7 @@ export default function App() {
           } catch (openErr) {
             if (active) {
               setEmptyWorkspaceError(
-                openErr instanceof Error ? openErr.message : 'Nie udało się otworzyć dokumentu w katalogu roboczym.'
+                openErr instanceof Error ? openErr.message : t('Nie udało się otworzyć dokumentu w katalogu roboczym.')
               );
             }
           }
@@ -586,7 +585,7 @@ export default function App() {
       } catch (err) {
         if (active) {
           setLoadError(
-            err instanceof Error ? err.message : 'Nie udało się połączyć z lokalnym Hubem MCP.'
+            err instanceof Error ? err.message : t('Nie udało się połączyć z lokalnym Hubem MCP.')
           );
         }
       } finally {
@@ -760,7 +759,7 @@ export default function App() {
       applyDocState(opened);
       setLogs(opened.logs ?? []);
       setActiveChangeId(null);
-      notify(`Asystent otworzył dokument: ${fileName}`);
+      notify(t`Asystent otworzył dokument: ${fileName}`);
     }).catch(() => {
       if (pendingAgentSwitchDocId.current === docId) pendingAgentSwitchDocId.current = null;
     });
@@ -782,7 +781,7 @@ export default function App() {
         const paraId = paraIds[anchorId];
         if (!paraId) {
           if (!options?.silent) {
-            notify(`Nie udało się przewinąć okna do akapitu ${anchorId} (brak identyfikatora akapitu w kopii roboczej).`, 'error');
+            notify(t`Nie udało się przewinąć okna do akapitu ${anchorId} (brak identyfikatora akapitu w kopii roboczej).`, 'error');
           }
           return;
         }
@@ -792,12 +791,12 @@ export default function App() {
               folioRef.current?.scrollToAnchor(paraId, targetRevisionIds);
             }, 150);
           } else {
-            notify(`Nie udało się przewinąć okna do akapitu ${anchorId} (brak identyfikatora akapitu w kopii roboczej).`, 'error');
+            notify(t`Nie udało się przewinąć okna do akapitu ${anchorId} (brak identyfikatora akapitu w kopii roboczej).`, 'error');
           }
         }
       }).catch((err: unknown) => {
         if (!options?.silent) {
-          notify(err instanceof Error ? err.message : 'Nie udało się przewinąć okna.', 'error');
+          notify(err instanceof Error ? err.message : t('Nie udało się przewinąć okna.'), 'error');
         }
       });
       return;
@@ -811,7 +810,7 @@ export default function App() {
     if (!model || model.mode === nextMode) return;
     try {
       if (!(await flushWindow())) {
-        notify(FLUSH_REFUSED_MESSAGE('Nie zmieniono trybu pracy'), 'error');
+        notify(FLUSH_REFUSED_MESSAGE(t('Nie zmieniono trybu pracy')), 'error');
         return;
       }
       await hubClient.setWorkMode(model.docId, nextMode);
@@ -820,11 +819,11 @@ export default function App() {
       }
       notify(
         nextMode === 'review'
-          ? 'Przełączono na tryb Recenzja umowy (Track Changes).'
-          : 'Przełączono na tryb Własny projekt.'
+          ? t('Przełączono na tryb Recenzja umowy (Track Changes).')
+          : t('Przełączono na tryb Własny projekt.')
       );
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Błąd zmiany trybu.', 'error');
+      notify(err instanceof Error ? err.message : t('Błąd zmiany trybu.'), 'error');
     }
   });
 
@@ -887,7 +886,7 @@ export default function App() {
     setIsSaving(true);
     try {
       if (!(await flushWindow())) {
-        notify(FLUSH_REFUSED_MESSAGE('Nie zapisano kopii'), 'error');
+        notify(FLUSH_REFUSED_MESSAGE(t('Nie zapisano kopii')), 'error');
         return;
       }
       const { result } = await hubClient.callMcpTool<{ workingFileName?: string; status?: string; reason?: string }>(
@@ -895,13 +894,13 @@ export default function App() {
         { docId: model.docId }
       );
       if (result.status === 'rejected') {
-        notify(result.reason || 'Nie udało się zapisać kopii roboczej.', 'error');
+        notify(result.reason || t('Nie udało się zapisać kopii roboczej.'), 'error');
         return;
       }
-      notify(`Zapisano kopię roboczą: ${result.workingFileName}`);
+      notify(t`Zapisano kopię roboczą: ${result.workingFileName}`);
       await refreshWorkspaceList();
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Nie udało się zapisać kopii roboczej.', 'error');
+      notify(err instanceof Error ? err.message : t('Nie udało się zapisać kopii roboczej.'), 'error');
     } finally {
       setIsSaving(false);
     }
@@ -923,10 +922,10 @@ export default function App() {
       }
     );
     if (result.status === 'rejected') {
-      notify(result.reason || 'Nie udało się dodać odpowiedzi.', 'error');
+      notify(result.reason || t('Nie udało się dodać odpowiedzi.'), 'error');
       return false;
     }
-    notify('Dodano odpowiedź w wątku komentarza.');
+    notify(t('Dodano odpowiedź w wątku komentarza.'));
     return true;
   };
 
@@ -936,9 +935,9 @@ export default function App() {
     try {
       const out = await hubClient.resolveComment(model.docId, commentId, resolved);
       applyDocState(out);
-      notify(resolved ? 'Oznaczono wątek jako rozwiązany.' : 'Przywrócono wątek do otwartych.');
+      notify(resolved ? t('Oznaczono wątek jako rozwiązany.') : t('Przywrócono wątek do otwartych.'));
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Nie udało się zmienić stanu wątku.', 'error');
+      notify(err instanceof Error ? err.message : t('Nie udało się zmienić stanu wątku.'), 'error');
     }
   });
 
@@ -947,7 +946,7 @@ export default function App() {
   const handleDeleteAssistantThread = useStableHandler(async (comment: CommentThread) => {
     if (!model) return;
     if (!(await flushWindow())) {
-      notify(FLUSH_REFUSED_MESSAGE('Nie usunięto wątku'), 'error');
+      notify(FLUSH_REFUSED_MESSAGE(t('Nie usunięto wątku')), 'error');
       return;
     }
     const key = comment.stableId ?? comment.id;
@@ -958,14 +957,14 @@ export default function App() {
       } catch (err) {
         numbers = err instanceof Error ? err.message : '';
       }
-      if (!/Potwierdź usunięcie/.test(numbers)) throw new Error(numbers || 'Nie udało się usunąć wątku komentarzy.');
-      if (!window.confirm(`${numbers.replace(' Potwierdź usunięcie.', '').replace(/\.$/, '')}. Usunąć cały wątek? Tej operacji nie można cofnąć.`)) return;
+      if (!/Potwierdź usunięcie/.test(numbers)) throw new Error(numbers || t('Nie udało się usunąć wątku komentarzy.'));
+      if (!window.confirm(t`${tm(numbers.replace(' Potwierdź usunięcie.', '').replace(/\.$/, ''))}. Usunąć cały wątek? Tej operacji nie można cofnąć.`)) return;
       const out = await hubClient.deleteAssistantCommentThread(model.docId, key, true);
       applyDocState(out);
       setLogs(out.logs ?? []);
-      notify('Usunięto wątek komentarzy Asystenta.');
+      notify(t('Usunięto wątek komentarzy Asystenta.'));
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Nie udało się usunąć wątku komentarzy.', 'error');
+      notify(err instanceof Error ? err.message : t('Nie udało się usunąć wątku komentarzy.'), 'error');
     }
   });
 
@@ -973,7 +972,7 @@ export default function App() {
   const handleSetCommentInternal = useStableHandler(async (commentId: string, internal: boolean) => {
     if (!model) return;
     if (!(await flushWindow())) {
-      notify(FLUSH_REFUSED_MESSAGE('Nie oznaczono komentarza'), 'error');
+      notify(FLUSH_REFUSED_MESSAGE(t('Nie oznaczono komentarza')), 'error');
       return;
     }
     try {
@@ -981,7 +980,7 @@ export default function App() {
       applyDocState(out);
       setLogs(out.logs ?? []);
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Nie udało się oznaczyć komentarza.', 'error');
+      notify(err instanceof Error ? err.message : t('Nie udało się oznaczyć komentarza.'), 'error');
     }
   });
 
@@ -991,7 +990,7 @@ export default function App() {
     setBusyAlias(alias);
     try {
       if (!(await flushWindow())) {
-        notify(FLUSH_REFUSED_MESSAGE('Nie zapisano decyzji o aliasie autora'), 'error');
+        notify(FLUSH_REFUSED_MESSAGE(t('Nie zapisano decyzji o aliasie autora')), 'error');
         return;
       }
       const out = await hubClient.setAuthorAlias(model.docId, alias, treatAsOwn);
@@ -999,11 +998,11 @@ export default function App() {
       setLogs(out.logs ?? []);
       notify(
         treatAsOwn
-          ? `Potwierdzono alias „${alias}” jako własnego autora („${defaultAuthor}”) w tym dokumencie.`
-          : `Cofnięto potwierdzenie aliasu „${alias}” jako własnego autora w tym dokumencie.`,
+          ? t`Potwierdzono alias „${alias}” jako własnego autora („${defaultAuthor}”) w tym dokumencie.`
+          : t`Cofnięto potwierdzenie aliasu „${alias}” jako własnego autora w tym dokumencie.`,
       );
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Nie udało się zapisać decyzji o aliasie autora.', 'error');
+      notify(err instanceof Error ? err.message : t('Nie udało się zapisać decyzji o aliasie autora.'), 'error');
       throw err;
     } finally {
       setBusyAlias(null);
@@ -1015,7 +1014,7 @@ export default function App() {
    * single-change notice is not shown for every item. Returns whether the change was applied and the hub's message.
    */
   const acceptChange = useStableHandler(async (changeId: string, options?: { skipAutoAdvance?: boolean; silent?: boolean }): Promise<{ applied: boolean; message: string }> => {
-    if (!model) return { applied: false, message: 'Brak aktywnego dokumentu.' };
+    if (!model) return { applied: false, message: t('Brak aktywnego dokumentu.') };
     const beforeVisible = reviewFlow.beginChangeDecision(changeId);
     // QA R4 P0: an own-side change (Asystent, the lawyer, a confirmed alias) is approved, not merged into the text, so the
     // other side still sees it as a tracked change in `.klient.docx`; another author's change is accepted as in Word.
@@ -1024,7 +1023,7 @@ export default function App() {
     const approve = Boolean(target && ownSide.has(target.author));
     if (approve && target?.approved) {
       reviewFlow.cancelPendingDecision();
-      if (!options?.silent) notify('Ta zmiana jest już przyjęta: w wersji dla klienta będzie widoczna jako Twoja zmiana śledzona.');
+      if (!options?.silent) notify(t('Ta zmiana jest już przyjęta: w wersji dla klienta będzie widoczna jako Twoja zmiana śledzona.'));
       return { applied: true, message: '' };
     }
     try {
@@ -1035,7 +1034,7 @@ export default function App() {
       if (options?.silent) return { applied, message: out.decisionMessage };
       notify(
         out.result.status === 'applied'
-          ? approve ? out.decisionMessage : withKeptCommentNote('Przyjęto zmianę. Decyzja została zapisana w historii dokumentu.', out.retainedCommentsNote)
+          ? approve ? out.decisionMessage : withKeptCommentNote(t('Przyjęto zmianę. Decyzja została zapisana w historii dokumentu.'), out.retainedCommentsNote)
           : out.decisionMessage,
         out.result.status === 'applied' ? 'info' : 'error',
       );
@@ -1059,7 +1058,7 @@ export default function App() {
       reviewFlow.afterChangeDecision(changeId, out.result.status, beforeVisible, out.snapshot.trackedChanges, options);
       notify(
         out.result.status === 'applied'
-          ? withKeptCommentNote('Odrzucono zmianę. Decyzja została zapisana w historii dokumentu.', out.retainedCommentsNote)
+          ? withKeptCommentNote(t('Odrzucono zmianę. Decyzja została zapisana w historii dokumentu.'), out.retainedCommentsNote)
           : out.decisionMessage,
         out.result.status === 'applied' ? 'info' : 'error',
       );
@@ -1184,7 +1183,7 @@ export default function App() {
         return;
       }
       if (!model) {
-        notify('Nie przyjęto kolejnej zmiany, więc pozostałe czekają na decyzję: Brak aktywnego dokumentu.', 'error');
+        notify(t('Nie przyjęto kolejnej zmiany, więc pozostałe czekają na decyzję: Brak aktywnego dokumentu.'), 'error');
         return;
       }
       const out = await hubClient.approveChanges(model.docId, changeIds);
@@ -1194,14 +1193,14 @@ export default function App() {
         reviewFlow.afterChangeDecision(activeChangeId, 'applied', [], out.snapshot.trackedChanges, { skipAutoAdvance: true });
       }
       if (out.stoppedAt) {
-        const done = accepted > 0 ? `Przyjęto ${polishCount(accepted, 'zmianę', 'zmiany', 'zmian')} z ${changeIds.length}. ` : '';
-        notify(`${done}Nie przyjęto kolejnej zmiany, więc pozostałe czekają na decyzję: ${out.stoppedAt.reason}`, 'error');
+        const done = accepted > 0 ? t`Przyjęto ${countText(accepted, 'zmianę', 'zmiany', 'zmian')} z ${changeIds.length}. ` : '';
+        notify(t`${done}Nie przyjęto kolejnej zmiany, więc pozostałe czekają na decyzję: ${tm(out.stoppedAt.reason)}`, 'error');
         return;
       }
       if (batch) notify(ACCEPTED_MANY_MESSAGE(accepted));
     } catch (err) {
-      const reason = err instanceof Error ? err.message : 'Nie udało się przyjąć zmian Asystenta.';
-      notify(batch && accepted > 0 ? `Przyjęto ${polishCount(accepted, 'zmianę', 'zmiany', 'zmian')} z ${changeIds.length}, potem wystąpił błąd: ${reason}` : reason, 'error');
+      const reason = err instanceof Error ? err.message : t('Nie udało się przyjąć zmian Asystenta.');
+      notify(batch && accepted > 0 ? t`Przyjęto ${countText(accepted, 'zmianę', 'zmiany', 'zmian')} z ${changeIds.length}, potem wystąpił błąd: ${tm(reason)}` : reason, 'error');
     } finally {
       setIsAcceptingAllAi(false);
     }
@@ -1218,7 +1217,7 @@ export default function App() {
       });
       setAudit(result);
       notify(
-        `Audyt zakończony: ${result.summary.total} uwag (definicje: ${result.summary.definitions}, odesłania: ${result.summary.crossRefs}, cytowania: ${result.summary.citations}, przed wysłaniem: ${result.summary.preSend ?? 0}).`
+        t`Audyt zakończony: ${result.summary.total} uwag (definicje: ${result.summary.definitions}, odesłania: ${result.summary.crossRefs}, cytowania: ${result.summary.citations}, przed wysłaniem: ${result.summary.preSend ?? 0}).`
       );
     } finally {
       setIsAuditing(false);
@@ -1229,10 +1228,10 @@ export default function App() {
     const { result } = await hubClient.callMcpTool(tool, args);
     const resObj = result as { status?: string; reason?: string; anchorId?: string } | null;
     if (resObj?.status === 'rejected') {
-      notify(resObj.reason || `Narzędzie ${tool} odrzuciło operację.`, 'error');
+      notify(resObj.reason || t`Narzędzie ${tool} odrzuciło operację.`, 'error');
     } else if (resObj?.anchorId) {
       handleJumpToAnchor(resObj.anchorId);
-      notify(`MCP ${tool} zastosowano w ${resObj.anchorId}.`);
+      notify(t`MCP ${tool} zastosowano w ${resObj.anchorId}.`);
     }
     return result;
   };
@@ -1258,11 +1257,11 @@ export default function App() {
       setLogs(reloaded.logs ?? []);
       setActiveChangeId(null);
       setReloadNonce((n) => n + 1);
-      notify(`Przeładowano z dysku: ${reloaded.reloadedFrom ?? reloaded.model.fileName}`);
+      notify(t`Przeładowano z dysku: ${reloaded.reloadedFrom ?? reloaded.model.fileName}`);
     } catch (err) {
       const code = (err as { code?: string })?.code;
       if (!confirm && code === 'reload_confirmation_required') {
-        const msg = err instanceof Error ? err.message : 'Sesja ma niezapisane zmiany Asystenta.';
+        const msg = err instanceof Error ? err.message : t('Sesja ma niezapisane zmiany Asystenta.');
         if (window.confirm(reloadFromDiskQuestion(windowEdits && !windowEditsConfirmed, msg))) {
           setIsReloading(false);
           await handleReloadFromDisk(true, windowEditsConfirmed);
@@ -1270,15 +1269,15 @@ export default function App() {
         }
         return;
       }
-      notify(err instanceof Error ? err.message : 'Nie udało się przeładować pliku z dysku.', 'error');
+      notify(err instanceof Error ? err.message : t('Nie udało się przeładować pliku z dysku.'), 'error');
     } finally {
       setIsReloading(false);
     }
   };
 
   const handleExportForClient = async (mode: ExportMode, lawyerAuthor: string, options?: ExportOptions) => {
-    if (!model) throw new Error('Brak aktywnego dokumentu.');
-    if (!(await flushWindow())) throw new Error(FLUSH_REFUSED_MESSAGE('Nie wyeksportowano dokumentu'));
+    if (!model) throw new Error(t('Brak aktywnego dokumentu.'));
+    if (!(await flushWindow())) throw new Error(FLUSH_REFUSED_MESSAGE(t('Nie wyeksportowano dokumentu')));
     const out = await hubClient.exportForClient(model.docId, mode, lawyerAuthor, options);
     const trimmed = lawyerAuthor.trim();
     if (!authorConfigured && trimmed) {
@@ -1289,8 +1288,8 @@ export default function App() {
   };
 
   const handleExportPdf = async (lawyerAuthor: string, options?: ExportPdfOptions) => {
-    if (!model) throw new Error('Brak aktywnego dokumentu.');
-    if (!(await flushWindow())) throw new Error(FLUSH_REFUSED_MESSAGE('Nie zapisano pliku PDF'));
+    if (!model) throw new Error(t('Brak aktywnego dokumentu.'));
+    if (!(await flushWindow())) throw new Error(FLUSH_REFUSED_MESSAGE(t('Nie zapisano pliku PDF')));
     const out = await hubClient.exportPdf(model.docId, lawyerAuthor, options);
     const trimmed = lawyerAuthor.trim();
     if (out.ok && !authorConfigured && trimmed) {
@@ -1308,7 +1307,7 @@ export default function App() {
     } catch {
       // fall through to explicit warning below
     }
-    notify('Uwaga: nie udało się odczytać bieżącej treści okna edytora — użyto ostatniego stanu zapisanego w Hubie.', 'error');
+    notify(t('Uwaga: nie udało się odczytać bieżącej treści okna edytora — użyto ostatniego stanu zapisanego w Hubie.'), 'error');
     return undefined;
   };
 
@@ -1322,10 +1321,10 @@ export default function App() {
       await folioRef.current?.cancelPendingAutosave();
       if (saved.logs) setLogs(saved.logs);
       setExternalChange(null);
-      notify(`Zapisano kopię sesji: ${saved.fileName}. Aby dalej zapisywać ten dokument, przeładuj z dysku lub otwórz zapisaną kopię.`);
+      notify(t`Zapisano kopię sesji: ${saved.fileName}. Aby dalej zapisywać ten dokument, przeładuj z dysku lub otwórz zapisaną kopię.`);
       await refreshWorkspaceList();
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Nie udało się zapisać kopii sesji.', 'error');
+      notify(err instanceof Error ? err.message : t('Nie udało się zapisać kopii sesji.'), 'error');
     } finally {
       setIsSavingCopy(false);
     }
@@ -1398,7 +1397,7 @@ export default function App() {
     const firstStable = selection.stableIds[0];
     const matched = firstStable ? snapshot?.anchors.find((a) => a.stableId === firstStable) : undefined;
     if (matched?.locationLabel) return matched.locationLabel;
-    return selection.kind === 'range' ? 'Zaznaczony fragment' : 'Bieżący akapit';
+    return selection.kind === 'range' ? t('Zaznaczony fragment') : t('Bieżący akapit');
   };
 
   const handleRequestAssignTask = useStableHandler((selection: CapturedBodySelection) => {
@@ -1428,8 +1427,8 @@ export default function App() {
     const label = resolveSelectionLocationLabel(selection);
     const md = formatSelectionReference(label, selection.stableIds, selection.quote);
     void copyPlainText(md).then((ok) => {
-      if (ok) notify('Skopiowano odnośnik fragmentu dla Asystenta.');
-      else notify('Nie udało się skopiować odnośnika do schowka.', 'error');
+      if (ok) notify(t('Skopiowano odnośnik fragmentu dla Asystenta.'));
+      else notify(t('Nie udało się skopiować odnośnika do schowka.'), 'error');
     });
   });
 
@@ -1471,14 +1470,14 @@ export default function App() {
             if (sent.logs) setLogs(sent.logs);
             if (sent.deliveryError) {
               notify(
-                `Dodano zadanie #${out.task.seq}, ale nie udało się wybudzić T3 Code: ${sent.deliveryError}`,
+                t`Dodano zadanie #${out.task.seq}, ale nie udało się wybudzić T3 Code: ${sent.deliveryError}`,
                 'error',
               );
             } else {
               notify(
                 sent.deliveredCount > 0
-                  ? `Wysłano zadanie #${out.task.seq} do Asystenta.`
-                  : `Dodano zadanie dla Asystenta #${out.task.seq}.`,
+                  ? t`Wysłano zadanie #${out.task.seq} do Asystenta.`
+                  : t`Dodano zadanie dla Asystenta #${out.task.seq}.`,
               );
             }
             return true;
@@ -1486,10 +1485,10 @@ export default function App() {
             // Fall back to standard created toast if dispatch failed.
           }
         }
-        notify(`Dodano zadanie dla Asystenta #${out.task.seq}.`);
+        notify(t`Dodano zadanie dla Asystenta #${out.task.seq}.`);
         return true;
       } catch (err) {
-        notify(err instanceof Error ? err.message : 'Nie udało się dodać zadania dla Asystenta.', 'error');
+        notify(err instanceof Error ? err.message : t('Nie udało się dodać zadania dla Asystenta.'), 'error');
         return false;
       }
     },
@@ -1503,7 +1502,7 @@ export default function App() {
         applyInstructionsList(model.docId, out.lawyerInstructions, out.logs);
         return true;
       } catch (err) {
-        notify(err instanceof Error ? err.message : 'Nie udało się zaktualizować zadania dla Asystenta.', 'error');
+        notify(err instanceof Error ? err.message : t('Nie udało się zaktualizować zadania dla Asystenta.'), 'error');
         return false;
       }
     },
@@ -1513,7 +1512,7 @@ export default function App() {
     if (!model) return false;
     const sel = folioRef.current?.captureSelection() ?? null;
     if (!sel) {
-      notify('Zaznacz najpierw akapit lub fragment w dokumencie, aby przypiąć zadanie.', 'error');
+      notify(t('Zaznacz najpierw akapit lub fragment w dokumencie, aby przypiąć zadanie.'), 'error');
       return false;
     }
     try {
@@ -1527,10 +1526,10 @@ export default function App() {
         expectedUpdatedAt: task.updatedAt,
       });
       applyInstructionsList(model.docId, out.lawyerInstructions, out.logs);
-      notify(`Przypięto ponownie zadanie #${task.seq}.`);
+      notify(t`Przypięto ponownie zadanie #${task.seq}.`);
       return true;
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Nie udało się przypiąć zadania.', 'error');
+      notify(err instanceof Error ? err.message : t('Nie udało się przypiąć zadania.'), 'error');
       return false;
     }
   });
@@ -1541,7 +1540,7 @@ export default function App() {
     if (stack.length === 0) {
       deleteUndoNoticeIdRef.current = null;
       if (restoredSeq !== undefined) {
-        notify(`Przywrócono zadanie #${restoredSeq}.`);
+        notify(t`Przywrócono zadanie #${restoredSeq}.`);
       }
       return;
     }
@@ -1549,12 +1548,12 @@ export default function App() {
     const seqList = stack.map((entry) => `#${entry.seq}`).join(', ');
     const message =
       restoredSeq !== undefined
-        ? `Przywrócono zadanie #${restoredSeq}. Nadal możesz cofnąć: ${seqList}.`
+        ? t`Przywrócono zadanie #${restoredSeq}. Nadal możesz cofnąć: ${seqList}.`
         : stack.length === 1
-          ? `Usunięto zadanie #${latest.seq}.`
-          : `Usunięto ${polishCount(stack.length, 'zadanie', 'zadania', 'zadań')} (${seqList}).`;
+          ? t`Usunięto zadanie #${latest.seq}.`
+          : t`Usunięto ${countText(stack.length, 'zadanie', 'zadania', 'zadań')} (${seqList}).`;
     deleteUndoNoticeIdRef.current = pushNotice(message, 'info', {
-      label: 'Cofnij',
+      label: t('Cofnij'),
       onClick: () => {
         const currentStack = deletedTaskUndoStackRef.current.filter((entry) => entry.docId === docId);
         const popped = currentStack.pop();
@@ -1569,7 +1568,7 @@ export default function App() {
           .catch(() => {
             deletedTaskUndoStackRef.current = [];
             deleteUndoNoticeIdRef.current = null;
-            notify('Nie udało się przywrócić usuniętego zadania.', 'error');
+            notify(t('Nie udało się przywrócić usuniętego zadania.'), 'error');
           });
       },
     });
@@ -1589,7 +1588,7 @@ export default function App() {
       deletedTaskUndoStackRef.current = [...baseStack, { docId, taskId: task.id, seq: task.seq }];
       showDeleteUndoNotice(docId);
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Nie udało się usunąć zadania dla Asystenta.', 'error');
+      notify(err instanceof Error ? err.message : t('Nie udało się usunąć zadania dla Asystenta.'), 'error');
     }
   });
 
@@ -1598,9 +1597,9 @@ export default function App() {
       const out = await hubClient.unbindT3Thread();
       setAssistantListenerCount(out.listenerCount);
       setT3ThreadBound(out.t3Bound);
-      notify('Odłączono rozmowę T3 Code.');
+      notify(t('Odłączono rozmowę T3 Code.'));
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Nie udało się odłączyć rozmowy T3 Code.', 'error');
+      notify(err instanceof Error ? err.message : t('Nie udało się odłączyć rozmowy T3 Code.'), 'error');
     }
   });
 
@@ -1611,20 +1610,20 @@ export default function App() {
       if (out.logs) setLogs(out.logs);
       if (out.deliveryError) {
         notify(
-          `Nie udało się wybudzić T3 Code (${out.deliveryError}) — użyj „Kopiuj dla Asystenta” albo podepnij rozmowę ponownie.`,
+          t`Nie udało się wybudzić T3 Code (${out.deliveryError}) — użyj „Kopiuj dla Asystenta” albo podepnij rozmowę ponownie.`,
           'error',
         );
       } else if (out.deliveredCount > 0) {
-        notify(`Wysłano zadania dla Asystenta (${out.taskCount}) — Asystent właśnie nad nimi pracuje.`);
+        notify(t`Wysłano zadania dla Asystenta (${out.taskCount}) — Asystent właśnie nad nimi pracuje.`);
       } else {
         notify(
-          `Zadania (${out.taskCount}) są gotowe, ale żaden czat nie jest podpięty — użyj „Kopiuj dla Asystenta” albo podepnij rozmowę T3 Code / hook Claude Code.`,
+          t`Zadania (${out.taskCount}) są gotowe, ale żaden czat nie jest podpięty — użyj „Kopiuj dla Asystenta” albo podepnij rozmowę T3 Code / hook Claude Code.`,
           'info',
         );
       }
       return true;
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Nie udało się wysłać zadań do Asystenta.', 'error');
+      notify(err instanceof Error ? err.message : t('Nie udało się wysłać zadań do Asystenta.'), 'error');
       return false;
     }
   });
@@ -1635,10 +1634,10 @@ export default function App() {
       const out = await hubClient.clearDoneLawyerInstructions(model.docId);
       applyInstructionsList(model.docId, out.lawyerInstructions, out.logs);
       if (out.removedCount > 0) {
-        notify(`Usunięto zrobione zadania (${out.removedCount}).`);
+        notify(t`Usunięto zrobione zadania (${out.removedCount}).`);
       }
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Nie udało się usunąć zrobionych zadań.', 'error');
+      notify(err instanceof Error ? err.message : t('Nie udało się usunąć zrobionych zadań.'), 'error');
     }
   });
 
@@ -1646,8 +1645,8 @@ export default function App() {
     if (!model || tasks.length === 0) return;
     const md = formatTasksForAssistant(model.fileName, model.docRevision, tasks);
     void copyPlainText(md).then((ok) => {
-      if (ok) notify(`Skopiowano zadania dla Asystenta (${tasks.length}) do schowka.`);
-      else notify('Nie udało się skopiować zadań do schowka.', 'error');
+      if (ok) notify(t`Skopiowano zadania dla Asystenta (${tasks.length}) do schowka.`);
+      else notify(t('Nie udało się skopiować zadań do schowka.'), 'error');
     });
   });
 
@@ -1664,7 +1663,7 @@ export default function App() {
   const handleJumpToLinkedChange = useStableHandler((changeId: string) => {
     const matched = snapshot?.trackedChanges.find((c) => c.changeId === changeId);
     if (!matched) {
-      notify('Powiązana zmiana została już rozstrzygnięta.');
+      notify(t('Powiązana zmiana została już rozstrzygnięta.'));
       return;
     }
     if ((matched.author !== 'Asystent' || matched.approved) && reviewScope === 'assistant') {
@@ -1676,7 +1675,7 @@ export default function App() {
   const handleJumpToLinkedComment = useStableHandler((commentId: string) => {
     const matched = snapshot?.comments.find((c) => c.id === commentId || c.stableId === commentId);
     if (!matched) {
-      notify('Powiązany komentarz został już usunięty.');
+      notify(t('Powiązany komentarz został już usunięty.'));
       return;
     }
     if (matched.author !== 'Asystent' && reviewScope === 'assistant') {
@@ -1813,7 +1812,7 @@ export default function App() {
       dismissNotice();
     } catch (err) {
       if (seq === redlineSeq.current) leavingEditor?.unfreeze(true);
-      const msg = err instanceof Error ? err.message : 'Nie udało się otworzyć podglądu porównania.';
+      const msg = err instanceof Error ? err.message : t('Nie udało się otworzyć podglądu porównania.');
       if (msg !== LEAVE_REFUSED_MESSAGE) notify(msg, 'error');
       throw err;
     } finally {
@@ -1833,7 +1832,7 @@ export default function App() {
     if (changeId) setRedlineActiveChangeId(changeId);
     const paraId = redlinePreview?.paraIds[anchorId];
     if (!paraId) {
-      notify(`Nie udało się przewinąć podglądu do akapitu ${anchorId}.`, 'error');
+      notify(t`Nie udało się przewinąć podglądu do akapitu ${anchorId}.`, 'error');
       return;
     }
     if (!redlinePreviewRef.current?.scrollToParaId(paraId)) {
@@ -1849,48 +1848,48 @@ export default function App() {
     const items: CommandPaletteItem[] = [
       {
         id: 'new-doc',
-        label: 'Nowy dokument (Legal Design)',
-        description: 'Utwórz czysty plik .docx z szablonu (Umowa B2B, Pismo/Wezwanie, Pusty) w trybie Własny projekt',
-        keywords: 'nowy dokument utwórz szablon umowa pismo wezwanie legal design',
+        label: t('Nowy dokument (Legal Design)'),
+        description: t('Utwórz czysty plik .docx z szablonu (Umowa B2B, Pismo/Wezwanie, Pusty) w trybie Własny projekt'),
+        keywords: t('nowy dokument utwórz szablon umowa pismo wezwanie legal design'),
         onSelect: () => {
           void refreshWorkspaceList().then(() => setShowNewDocModal(true));
         },
       },
       {
         id: 'switch-doc',
-        label: 'Zmień lub wgraj dokument',
-        description: 'Otwórz inny plik .docx, podgląd .redline.docx albo przywróć oryginał',
-        keywords: 'plik otwórz dokument wgraj oryginał',
+        label: t('Zmień lub wgraj dokument'),
+        description: t('Otwórz inny plik .docx, podgląd .redline.docx albo przywróć oryginał'),
+        keywords: t('plik otwórz dokument wgraj oryginał'),
         onSelect: () => {
           void refreshWorkspaceList().then(() => setShowDocPicker(true));
         },
       },
       {
         id: 'toggle-formatting',
-        label: formattingOpen ? 'Ukryj pasek formatowania' : 'Pokaż pasek formatowania',
-        description: 'Narzędzia stylów, pogrubienia, list numerowanych i linijki',
+        label: formattingOpen ? t('Ukryj pasek formatowania') : t('Pokaż pasek formatowania'),
+        description: t('Narzędzia stylów, pogrubienia, list numerowanych i linijki'),
         shortcut: '⌘⌥R',
-        keywords: 'formatuj edycja pasek narzędzi styl pogrubienie',
+        keywords: t('formatuj edycja pasek narzędzi styl pogrubienie'),
         disabled: isRedlinePreview || !windowReady,
         active: formattingOpen,
         onSelect: () => setFormattingOpen((v) => !v),
       },
       {
         id: 'toggle-outline',
-        label: outlineOpen ? 'Ukryj konspekt dokumentu' : 'Pokaż konspekt dokumentu',
-        description: 'Lewy pasek nawigacji po nagłówkach umowy',
+        label: outlineOpen ? t('Ukryj konspekt dokumentu') : t('Pokaż konspekt dokumentu'),
+        description: t('Lewy pasek nawigacji po nagłówkach umowy'),
         shortcut: '⌘\\',
-        keywords: 'konspekt spis treści nagłówki outline',
+        keywords: t('konspekt spis treści nagłówki outline'),
         disabled: isRedlinePreview || !windowReady,
         active: outlineOpen,
         onSelect: () => setOutlineOpen((v) => !v),
       },
       {
         id: 'save-working-copy',
-        label: 'Zapisz kopię roboczą',
-        description: 'Wymuś zapisanie bieżącego stanu do pliku .asystent.docx',
+        label: t('Zapisz kopię roboczą'),
+        description: t('Wymuś zapisanie bieżącego stanu do pliku .asystent.docx'),
         shortcut: '⌘S',
-        keywords: 'zapisz kopię roboczą save',
+        keywords: t('zapisz kopię roboczą save'),
         disabled: isRedlinePreview || isSaving,
         onSelect: () => {
           void handleSaveWorkingCopy();
@@ -1898,15 +1897,15 @@ export default function App() {
       },
       {
         id: 'assign-assistant-task',
-        label: 'Zleć Asystentowi zaznaczony fragment',
-        description: 'Dodaj prywatne zadanie dla Asystenta do zaznaczonego fragmentu lub akapitu',
+        label: t('Zleć Asystentowi zaznaczony fragment'),
+        description: t('Dodaj prywatne zadanie dla Asystenta do zaznaczonego fragmentu lub akapitu'),
         shortcut: '⌘⇧.',
-        keywords: 'zleć asystentowi zadanie fragment kolejka prywatne',
+        keywords: t('zleć asystentowi zadanie fragment kolejka prywatne'),
         disabled: isRedlinePreview || !windowReady,
         onSelect: () => {
           const captured = folioRef.current?.captureSelection() ?? null;
           if (!captured) {
-            notify('Kliknij w treść dokumentu lub zaznacz fragment, aby zlecić zadanie Asystentowi.', 'error');
+            notify(t('Kliknij w treść dokumentu lub zaznacz fragment, aby zlecić zadanie Asystentowi.'), 'error');
             return;
           }
           // Open after CommandPaletteModal unmounts so its focus restoration does not steal focus from the textarea.
@@ -1915,18 +1914,18 @@ export default function App() {
       },
       {
         id: 'compare-versions',
-        label: 'Porównaj wersje dokumentów',
-        description: 'Utwórz redline między dwiema wersjami umowy',
-        keywords: 'porównaj wersje redline diff',
+        label: t('Porównaj wersje dokumentów'),
+        description: t('Utwórz redline między dwiema wersjami umowy'),
+        keywords: t('porównaj wersje redline diff'),
         onSelect: () => {
           void handleOpenCompareModal();
         },
       },
       {
         id: 'run-audit',
-        label: 'Uruchom audyt prawniczy',
-        description: 'Deterministyczne sprawdzenie definicji, odesłań, cytowań i braków przed wysłaniem',
-        keywords: 'audyt prawniczy definicje odesłania cytowania przed wysłaniem',
+        label: t('Uruchom audyt prawniczy'),
+        description: t('Deterministyczne sprawdzenie definicji, odesłań, cytowań i braków przed wysłaniem'),
+        keywords: t('audyt prawniczy definicje odesłania cytowania przed wysłaniem'),
         disabled: isRedlinePreview,
         onSelect: () => {
           setSidebarOpen(true);
@@ -1936,23 +1935,23 @@ export default function App() {
       },
       {
         id: 'export-client',
-        label: 'Eksportuj dla klienta',
-        description: 'Wygeneruj .klient.docx, .final.docx lub .final.pdf',
+        label: t('Eksportuj dla klienta'),
+        description: t('Wygeneruj .klient.docx, .final.docx lub .final.pdf'),
         keywords: 'eksportuj klient final pdf docx',
         disabled: isRedlinePreview,
         onSelect: () => setShowExportModal(true),
       },
       {
         id: 'mcp-connect',
-        label: 'Połączenie z asystentem AI (MCP)',
-        description: 'Konfiguracja klienta MCP i dziennik sesji',
-        keywords: 'połączenie asystent mcp konfiguracja dziennik',
+        label: t('Połączenie z asystentem AI (MCP)'),
+        description: t('Konfiguracja klienta MCP i dziennik sesji'),
+        keywords: t('połączenie asystent mcp konfiguracja dziennik'),
         onSelect: () => setShowMcpModal(true),
       },
       {
         id: 'mode-review',
-        label: 'Tryb pracy: Recenzja umowy',
-        description: 'Edycje zapisują się jako Track Changes',
+        label: t('Tryb pracy: Recenzja umowy'),
+        description: t('Edycje zapisują się jako Track Changes'),
         keywords: 'tryb recenzja track changes',
         disabled: isRedlinePreview,
         active: model?.mode === 'review',
@@ -1962,9 +1961,9 @@ export default function App() {
       },
       {
         id: 'mode-draft',
-        label: 'Tryb pracy: Własny projekt',
-        description: 'Edycja bezpośrednia bez znaczników zmian',
-        keywords: 'tryb własny projekt draft edycja',
+        label: t('Tryb pracy: Własny projekt'),
+        description: t('Edycja bezpośrednia bez znaczników zmian'),
+        keywords: t('tryb własny projekt draft edycja'),
         disabled: isRedlinePreview,
         active: model?.mode === 'draft',
         onSelect: () => {
@@ -1973,8 +1972,8 @@ export default function App() {
       },
       {
         id: 'toggle-sidebar',
-        label: sidebarOpen ? 'Zwiń panel zmian' : 'Rozwiń panel zmian',
-        description: 'Prawy panel propozycji zmian i audytu',
+        label: sidebarOpen ? t('Zwiń panel zmian') : t('Rozwiń panel zmian'),
+        description: t('Prawy panel propozycji zmian i audytu'),
         keywords: 'panel boczny zmiany inspektor',
         onSelect: () => {
           autoCollapsedSidebarForCommentsRef.current = false;
@@ -1983,23 +1982,30 @@ export default function App() {
       },
       {
         id: 'toggle-theme',
-        label: isDarkTheme ? 'Przełącz na jasny wygląd' : 'Przełącz na ciemny wygląd',
-        description: 'Zmień motyw interfejsu (kartka dokumentu pozostaje biała)',
-        keywords: 'motyw temat wygląd ciemny jasny dark light theme',
+        label: isDarkTheme ? t('Przełącz na jasny wygląd') : t('Przełącz na ciemny wygląd'),
+        description: t('Zmień motyw interfejsu (kartka dokumentu pozostaje biała)'),
+        keywords: t('motyw temat wygląd ciemny jasny dark light theme'),
         onSelect: handleToggleTheme,
       },
       {
+        id: 'toggle-language',
+        label: lang === 'pl' ? 'English' : 'Polski',
+        description: lang === 'pl' ? 'Switch the interface to English' : 'Przełącz interfejs na polski',
+        keywords: 'język language english angielski polski polish',
+        onSelect: () => setLang(lang === 'pl' ? 'en' : 'pl'),
+      },
+      {
         id: 'shortcuts-help',
-        label: 'Skróty klawiaturowe',
-        description: 'Lista skrótów nawigacji i decyzji (J, K, A, R, /, ⌘K)',
+        label: t('Skróty klawiaturowe'),
+        description: t('Lista skrótów nawigacji i decyzji (J, K, A, R, /, ⌘K)'),
         shortcut: '?',
-        keywords: 'skróty klawiaturowe pomoc',
+        keywords: t('skróty klawiaturowe pomoc'),
         onSelect: () => reviewFlow.openShortcutsHelp(),
       },
     ];
     return items;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formattingOpen, outlineOpen, isRedlinePreview, windowReady, isSaving, model?.mode, sidebarOpen, isDarkTheme, handleToggleTheme]);
+  }, [formattingOpen, outlineOpen, isRedlinePreview, windowReady, isSaving, model?.mode, sidebarOpen, isDarkTheme, handleToggleTheme, lang]);
 
   // Cards name a paragraph by its real place in the body ("akapit 7"), not by the digits of its internal id.
   const anchorLabeler = useMemo(
@@ -2009,9 +2015,7 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="h-screen flex items-center justify-center bg-chrome text-ui text-muted">
-        Łączenie z lokalnym Hubem TropWord…
-      </div>
+      <div className="h-screen flex items-center justify-center bg-chrome text-ui text-muted">{t('Łączenie z lokalnym Hubem TropWord…')}</div>
     );
   }
 
@@ -2019,17 +2023,15 @@ export default function App() {
     return (
       <div className="h-screen flex items-center justify-center bg-chrome p-6">
         <div className="max-w-md w-full bg-card border border-rule rounded-[12px] shadow-dialog p-6 space-y-3">
-          <h1 className="text-dialog-title font-medium text-heading">Nie można uruchomić sesji</h1>
+          <h1 className="text-dialog-title font-medium text-heading">{t('Nie można uruchomić sesji')}</h1>
           <p className="text-ui text-muted">
-            {loadError}
+            {tm(loadError)}
           </p>
           <button
             type="button"
             onClick={() => window.location.reload()}
             className="px-3 py-2 text-ui font-medium action-primary"
-          >
-            Odśwież sesję
-          </button>
+          >{t('Odśwież sesję')}</button>
         </div>
       </div>
     );
@@ -2053,7 +2055,7 @@ export default function App() {
             setLogs(uploaded.logs ?? []);
             setActiveChangeId(null);
             void refreshWorkspaceList();
-            notify(`Wgrano i otwarto plik: ${uploaded.model.fileName}`);
+            notify(t`Wgrano i otwarto plik: ${uploaded.model.fileName}`);
           })}
           onOpenFile={(relPath) => switchDocument(() => hubClient.openDocument(relPath, 'review'), (opened) => {
             redlineSeq.current += 1;
@@ -2064,7 +2066,7 @@ export default function App() {
             applyDocState(opened);
             setLogs(opened.logs ?? []);
             setActiveChangeId(null);
-            notify(`Otwarto dokument: ${opened.model.fileName}`);
+            notify(t`Otwarto dokument: ${opened.model.fileName}`);
           })}
           onRefresh={async () => {
             const ws = await hubClient.listWorkspaceFiles();
@@ -2081,7 +2083,7 @@ export default function App() {
                 applyDocState(opened);
                 setLogs(opened.logs ?? []);
                 setActiveChangeId(null);
-                notify(`Otwarto dokument: ${opened.model.fileName}`);
+                notify(t`Otwarto dokument: ${opened.model.fileName}`);
               });
             }
           }}
@@ -2103,7 +2105,7 @@ export default function App() {
                 setActiveChangeId(null);
                 setFormattingOpen(true);
                 void refreshWorkspaceList();
-                notify(`Utworzono i otwarto w trybie Własny projekt: ${created.model.fileName}`);
+                notify(t`Utworzono i otwarto w trybie Własny projekt: ${created.model.fileName}`);
               })}
             />
           )}
@@ -2150,14 +2152,14 @@ export default function App() {
       {redlinePreview && (
         <div
           role="region"
-          aria-label="Podgląd porównania tylko do odczytu"
+          aria-label={t('Podgląd porównania tylko do odczytu')}
           data-testid="redline-preview-banner"
           className="shrink-0 px-4 lg:px-6 py-2 text-label flex flex-wrap items-center justify-between gap-3 border-b bg-check-soft text-check border-check-strong"
         >
           <div className="flex items-center gap-2 min-w-0">
             <Eye className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span className="min-w-0">
-              {`Podgląd porównania (tylko do odczytu): ${redlinePreview.fileName} — plik nie jest edytowany ani nie tworzy kopii roboczej.`}
+              {t`Podgląd porównania (tylko do odczytu): ${redlinePreview.fileName} — plik nie jest edytowany ani nie tworzy kopii roboczej.`}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -2167,7 +2169,7 @@ export default function App() {
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-meta font-medium bg-paper/90 hover:bg-paper text-ink border border-check-strong transition-colors"
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Pobierz</span>
+              <span>{t('Pobierz')}</span>
             </a>
             <button
               type="button"
@@ -2176,7 +2178,7 @@ export default function App() {
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-meta font-medium action-primary transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Wróć do dokumentu roboczego</span>
+              <span>{t('Wróć do dokumentu roboczego')}</span>
             </button>
           </div>
         </div>
@@ -2186,21 +2188,21 @@ export default function App() {
         <div role="status" data-testid="hub-connection" className="shrink-0 px-4 lg:px-6 py-2 text-label border-b border-danger-strong bg-danger-soft text-danger">
           {connectionState === 'session-lost'
             ? SESSION_LOST_MESSAGE
-            : 'Brak połączenia z Hubem TropWord; ponawiam połączenie i uwierzytelnienie. Zmiany z okna zapiszą się po odzyskaniu połączenia.'}
+            : t('Brak połączenia z Hubem TropWord; ponawiam połączenie i uwierzytelnienie. Zmiany z okna zapiszą się po odzyskaniu połączenia.')}
         </div>
       )}
 
       {connectingDropped > 0 && (
         <div role="alert" data-testid="connecting-dropped-input" className="shrink-0 px-4 lg:px-6 py-2 text-label flex flex-wrap items-center justify-between gap-3 border-b bg-danger-soft text-danger border-danger-strong">
           <span className="min-w-0 flex-1">{CONNECTING_DROPPED_MESSAGE(connectingDropped)}</span>
-          <button type="button" className="px-2.5 py-1 rounded-full text-meta font-medium bg-paper/90 hover:bg-paper border border-danger-strong shrink-0 transition-colors" onClick={() => setConnectingDropped(0)}>Rozumiem</button>
+          <button type="button" className="px-2.5 py-1 rounded-full text-meta font-medium bg-paper/90 hover:bg-paper border border-danger-strong shrink-0 transition-colors" onClick={() => setConnectingDropped(0)}>{t('Rozumiem')}</button>
         </div>
       )}
 
       {switchDropped > 0 && (
         <div role="alert" data-testid="switch-dropped-input" className="shrink-0 px-4 lg:px-6 py-2 text-label flex flex-wrap items-center justify-between gap-3 border-b bg-danger-soft text-danger border-danger-strong">
           <span className="min-w-0 flex-1">{SWITCH_DROPPED_MESSAGE(switchDropped)}</span>
-          <button type="button" className="px-2.5 py-1 rounded-full text-meta font-medium bg-paper/90 hover:bg-paper border border-danger-strong shrink-0 transition-colors" onClick={() => setSwitchDropped(0)}>Rozumiem</button>
+          <button type="button" className="px-2.5 py-1 rounded-full text-meta font-medium bg-paper/90 hover:bg-paper border border-danger-strong shrink-0 transition-colors" onClick={() => setSwitchDropped(0)}>{t('Rozumiem')}</button>
         </div>
       )}
 
@@ -2222,7 +2224,7 @@ export default function App() {
               : 'bg-check-soft text-check border-check-strong'
           }`}
         >
-          {snapshot.externalWorkingCopyWarning.message}
+          {tm(snapshot.externalWorkingCopyWarning.message)}
         </div>
       )}
 
@@ -2230,13 +2232,13 @@ export default function App() {
       {!redlinePreview && snapshot?.authorAliasWarnings && snapshot.authorAliasWarnings.length > 0 && (
         <div
           role="region"
-          aria-label="Ostrzeżenie o aliasach autora"
+          aria-label={t('Ostrzeżenie o aliasach autora')}
           data-testid="author-alias-warning"
           className="shrink-0 px-4 lg:px-6 py-2 text-label border-b bg-check-soft text-check border-check-strong space-y-1.5"
         >
           {snapshot.authorAliasWarnings.map((warning) => (
             <div key={warning.alias} className="flex flex-wrap items-center justify-between gap-2">
-              <span className="min-w-0 flex-1">{warning.message}</span>
+              <span className="min-w-0 flex-1">{tm(warning.message)}</span>
               <button
                 type="button"
                 data-testid="confirm-author-alias-btn"
@@ -2246,8 +2248,8 @@ export default function App() {
                 className="px-2.5 py-1 rounded-full text-meta font-medium bg-paper/90 hover:bg-paper border border-check-strong shrink-0 disabled:opacity-50 transition-colors"
               >
                 {busyAlias === warning.alias
-                  ? 'Zapisywanie…'
-                  : `Traktuj „${warning.alias}” jako własnego autora`}
+                  ? t('Zapisywanie…')
+                  : t`Traktuj „${warning.alias}” jako własnego autora`}
               </button>
             </div>
           ))}
@@ -2257,7 +2259,7 @@ export default function App() {
       {/* R-WC1 / R-WC3: external disk change to X.docx or X.asystent.docx with reload, compare-disk and save-copy */}
       {!redlinePreview && externalChange && (
         <div role="alert" data-testid="external-change-banner" className="shrink-0 px-4 lg:px-6 py-2 text-label flex flex-wrap items-center gap-2.5 border-b bg-danger-soft text-danger border-danger-strong">
-          <span className="min-w-[260px] flex-1">{externalChange.message}</span>
+          <span className="min-w-[260px] flex-1">{tm(externalChange.message)}</span>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
@@ -2265,7 +2267,7 @@ export default function App() {
               onClick={() => void handleReloadFromDisk(false)}
               className="px-2.5 py-1 rounded-full text-meta font-medium bg-paper/90 hover:bg-paper border border-danger-strong shrink-0 disabled:opacity-50 transition-colors"
             >
-              {isReloading ? 'Przeładowywanie…' : 'Przeładuj z dysku'}
+              {isReloading ? t('Przeładowywanie…') : t('Przeładuj z dysku')}
             </button>
             {externalChange.change !== 'removed' && externalChange.change !== 'unreadable' && (
               <button
@@ -2274,7 +2276,7 @@ export default function App() {
                 onClick={() => void handleCompareWithDisk()}
                 className="px-2.5 py-1 rounded-full text-meta font-medium bg-paper/90 hover:bg-paper border border-danger-strong shrink-0 disabled:opacity-50 transition-colors"
               >
-                {isComparing && diskCompare ? 'Porównywanie…' : 'Porównaj z wersją na dysku (redline)'}
+                {isComparing && diskCompare ? t('Porównywanie…') : t('Porównaj z wersją na dysku (redline)')}
               </button>
             )}
             <button
@@ -2283,7 +2285,7 @@ export default function App() {
               onClick={() => void handleSaveSessionAsCopy()}
               className="px-2.5 py-1 rounded-full text-meta font-medium bg-paper/90 hover:bg-paper border border-danger-strong shrink-0 disabled:opacity-50 transition-colors"
             >
-              {isSavingCopy ? 'Zapisywanie kopii…' : 'Zignoruj i zapisz jako kopię'}
+              {isSavingCopy ? t('Zapisywanie kopii…') : t('Zignoruj i zapisz jako kopię')}
             </button>
           </div>
         </div>
@@ -2292,16 +2294,14 @@ export default function App() {
       {/* QA P1-2: the restarted hub has no session of this document and the window holds unsaved edits (or reopening failed) */}
       {!redlinePreview && hubSessionLost && (
         <div role="alert" data-testid="hub-session-lost-banner" className="shrink-0 px-4 lg:px-6 py-2 text-label flex flex-wrap items-center gap-2.5 border-b bg-danger-soft text-danger border-danger-strong">
-          <span className="min-w-[260px] flex-1">{hubSessionLost.reason}</span>
+          <span className="min-w-[260px] flex-1">{tm(hubSessionLost.reason)}</span>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {windowReady && (
               <button
                 type="button"
                 onClick={() => void handleDownloadWindowVersion()}
                 className="px-2.5 py-1 rounded-full text-meta font-medium bg-paper/90 hover:bg-paper border border-danger-strong shrink-0 transition-colors"
-              >
-                Pobierz moją wersję z okna (.docx)
-              </button>
+              >{t('Pobierz moją wersję z okna (.docx)')}</button>
             )}
             <button
               type="button"
@@ -2309,7 +2309,7 @@ export default function App() {
               onClick={() => void handleReopenLostSession()}
               className="px-2.5 py-1 rounded-full text-meta font-medium bg-paper/90 hover:bg-paper border border-danger-strong shrink-0 disabled:opacity-50 transition-colors"
             >
-              {isReopeningSession ? 'Otwieranie…' : 'Otwórz dokument ponownie'}
+              {isReopeningSession ? t('Otwieranie…') : t('Otwórz dokument ponownie')}
             </button>
           </div>
         </div>
@@ -2331,7 +2331,7 @@ export default function App() {
       <div className="relative z-10 isolate flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
         <div className="relative flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
           {redlinePreview ? (
-            <Suspense fallback={<div className="flex-1 p-6 text-label text-muted">Wczytywanie podglądu porównania…</div>}>
+            <Suspense fallback={<div className="flex-1 p-6 text-label text-muted">{t('Wczytywanie podglądu porównania…')}</div>}>
               <RedlinePreviewView
                 key={redlinePreview.bytesUrl}
                 ref={redlinePreviewRef}
@@ -2341,7 +2341,7 @@ export default function App() {
               />
             </Suspense>
           ) : (
-            <Suspense fallback={<div className="flex-1 p-6 text-label">Wczytywanie edytora…</div>}>
+            <Suspense fallback={<div className="flex-1 p-6 text-label">{t('Wczytywanie edytora…')}</div>}>
               <FolioDocumentView
                 key={`${model.docId}:${reloadNonce}`}
                 ref={folioRef}
@@ -2376,13 +2376,13 @@ export default function App() {
               data-testid="inspector-resize-handle"
               role="separator"
               aria-orientation="vertical"
-              aria-label="Szerokość panelu bocznego"
+              aria-label={t('Szerokość panelu bocznego')}
               aria-valuemin={INSPECTOR_WIDTH_MIN}
               aria-valuemax={INSPECTOR_WIDTH_MAX}
               aria-valuenow={inspectorWidth}
               tabIndex={0}
               data-dragging={isResizingInspector ? 'true' : 'false'}
-              title="Przeciągnij, aby zmienić szerokość panelu (podwójne kliknięcie przywraca domyślną)"
+              title={t('Przeciągnij, aby zmienić szerokość panelu (podwójne kliknięcie przywraca domyślną)')}
               className="hidden md:block inspector-split"
               onPointerDown={(e) => {
                 if (e.button !== 0) return;
@@ -2571,7 +2571,7 @@ export default function App() {
             applyDocState(opened);
             setLogs(opened.logs ?? []);
             setActiveChangeId(null);
-            notify(`Otwarto dokument: ${opened.model.fileName}`);
+            notify(t`Otwarto dokument: ${opened.model.fileName}`);
           })}
           onUploadFile={(file) => switchDocument(() => hubClient.uploadDocx(file), (uploaded) => {
             redlineSeq.current += 1;
@@ -2582,7 +2582,7 @@ export default function App() {
             setLogs(uploaded.logs ?? []);
             setActiveChangeId(null);
             void refreshWorkspaceList();
-            notify(`Wgrano i otwarto plik: ${uploaded.model.fileName}`);
+            notify(t`Wgrano i otwarto plik: ${uploaded.model.fileName}`);
           })}
           onResetCurrent={() => switchDocument(() => hubClient.resetToOriginal(model.docId), (reset) => {
             redlineSeq.current += 1;
@@ -2593,7 +2593,7 @@ export default function App() {
             setLogs(reset.logs ?? []);
             setActiveChangeId(null);
             setReloadNonce((n) => n + 1);
-            notify('Przywrócono stan z pliku oryginalnego (read-only).');
+            notify(t('Przywrócono stan z pliku oryginalnego (read-only).'));
           })}
         />
       )}
@@ -2611,7 +2611,7 @@ export default function App() {
             setActiveChangeId(null);
             setFormattingOpen(true);
             void refreshWorkspaceList();
-            notify(`Utworzono i otwarto w trybie Własny projekt: ${created.model.fileName}`);
+            notify(t`Utworzono i otwarto w trybie Własny projekt: ${created.model.fileName}`);
           })}
         />
       )}

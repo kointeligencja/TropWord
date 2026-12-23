@@ -9,6 +9,7 @@ import JSZip from 'jszip';
 import { w14ParaIdOf, w14Prefixes } from '../core/para-ids';
 import { indexXmlElements, type XmlElementSpan } from '../core/xml-spans';
 import { unescapeXml } from '../core/xml-text';
+import { msg, t } from '../i18n';
 
 export interface ConflictEdit {
   paraId: string;
@@ -99,7 +100,7 @@ export function textDiff(a: string, b: string): { from: number; to: number; inse
 }
 
 export const CONFLICT_EDITS_TITLE = (count: number) =>
-  `Twoje niezapisane poprawki (${count}) obok nowej wersji z Hubu. Poprawki w akapitach, których nowa wersja nie zmieniła, można przenieść jednym kliknięciem; pozostałe przepisz ręcznie.`;
+  t`Twoje niezapisane poprawki (${count}) obok nowej wersji z Hubu. Poprawki w akapitach, których nowa wersja nie zmieniła, można przenieść jednym kliknięciem; pozostałe przepisz ręcznie.`;
 
 export const CONFLICT_LEFTOVER_MESSAGE =
-  'Tych poprawek nie przeniesiono automatycznie (akapit zmienił się w nowej wersji, jest nowy albo usunięty, albo zmieniło się tylko formatowanie). Przepisz je ręcznie; tekst z okna jest poniżej.';
+  msg('Tych poprawek nie przeniesiono automatycznie (akapit zmienił się w nowej wersji, jest nowy albo usunięty, albo zmieniło się tylko formatowanie). Przepisz je ręcznie; tekst z okna jest poniżej.');

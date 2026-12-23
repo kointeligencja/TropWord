@@ -21,6 +21,7 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const TEST_GLOBS = [
   'src/api/*.test.ts',
   'src/core/*.test.ts',
+  'src/i18n/*.test.ts',
   'src/components/*.test.ts',
   'src/hub/*.test.ts',
   'src/server/*.test.ts',

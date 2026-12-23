@@ -3,6 +3,8 @@
   <img src="docs/brand/tropword-logo.png" height="36" alt="TropWord">
 </picture>
 
+**Polski** · [English](README.en.md)
+
 # Lokalny edytor `.docx` ze śledzeniem zmian i serwerem MCP dla prawników
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)

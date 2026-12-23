@@ -16,9 +16,9 @@ import {
 import { assistantExportNameMessage, isAssistantName } from '../core/author-name';
 import { buildInitialVerifications, isVerificationOpen } from '../core/legal-audit';
 import { validateLawyerAuthorName } from '../core/anchor-validator';
-import { polishCount } from '../core/polish';
 import { exportOptionsWithConfirmation, flagConfirmationStillHolds, flaggedChangeIds, flaggedFingerprints, threadSelection, type FlagConfirmation } from '../core/export-gate';
 import { isChangeActionAvailable, isCleanExportBlockedByChange, type AuthorAliasWarning, type CitationKind, type CommentThread, type ExportMode, type ExportOptions, type ExportPdfOptions, type ExportPdfResult, type ExportResult, type PdfMissingFont, type PdfWarningConfirmation, type TrackedChangeSummary } from '../core/types';
+import { authorLabel, countText, t, tm } from '../i18n';
 
 const citationTypeLabels: Record<CitationKind, string> = {
   act: 'przepisy prawa',
@@ -40,7 +40,7 @@ function assistantThreadsOf(comments: readonly CommentThread[]): Array<{ id: str
     })),
     // A reply of the assistant in a thread of another author is a thread of its own for the export.
     ...comments.filter((thread) => thread.author !== 'Asystent').flatMap((thread) => thread.replies.filter((reply) => reply.author === 'Asystent').map((reply) => ({
-      id: reply.stableId ?? reply.id, fingerprint: reply.fingerprint ?? '', preview: `„${preview(reply.body)}” (odpowiedź w wątku: ${thread.author})`, comments: 1, repliesByOthers: 0,
+      id: reply.stableId ?? reply.id, fingerprint: reply.fingerprint ?? '', preview: t`„${preview(reply.body)}” (odpowiedź w wątku: ${authorLabel(thread.author)})`, comments: 1, repliesByOthers: 0,
     }))),
   ];
 }
@@ -289,7 +289,7 @@ export function ExportClientModal({
   if (mode === 'clean') {
     for (const thread of comments) {
       for (const entry of [thread, ...thread.replies]) {
-        const author = entry.author.trim() || 'autor nieznany';
+        const author = entry.author.trim() || t('autor nieznany');
         commentsByAuthor.set(author, (commentsByAuthor.get(author) ?? 0) + 1);
         commentCount += 1;
       }
@@ -314,7 +314,7 @@ export function ExportClientModal({
   const authorValidationError =
     trimmedAuthor.length > 0 && !assistantName
       ? (!effectiveAuthorConfigured && trimmedAuthor.toLowerCase() === 'prawnik'
-          ? 'Wpisz swoje prawdziwe imię i nazwisko prawnika (zamiast ogólnej etykiety „Prawnik”).'
+          ? t('Wpisz swoje prawdziwe imię i nazwisko prawnika (zamiast ogólnej etykiety „Prawnik”).')
           : validateLawyerAuthorName(trimmedAuthor))
       : null;
   const canProceed =
@@ -349,7 +349,7 @@ export function ExportClientModal({
     try {
       await fn();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zapisać decyzji.');
+      setError(err instanceof Error ? err.message : t('Nie udało się zapisać decyzji.'));
     } finally {
       setBusyDecisionId(null);
     }
@@ -382,7 +382,7 @@ export function ExportClientModal({
       autoPromotedPrawnikKeyRef.current = null;
       const code = (err as { code?: string } | null)?.code;
       const outputFileName = (err as { outputFileName?: string } | null)?.outputFileName;
-      const message = err instanceof Error ? err.message : 'Nie udało się wyeksportować pliku.';
+      const message = err instanceof Error ? err.message : t('Nie udało się wyeksportować pliku.');
       if (code === 'output_exists') {
         setResult(null);
         setResultKey(undefined);
@@ -446,7 +446,7 @@ export function ExportClientModal({
         setPdfOverwrite(false);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się zapisać pliku PDF.');
+      setError(err instanceof Error ? err.message : t('Nie udało się zapisać pliku PDF.'));
     } finally {
       setIsExportingPdf(false);
     }
@@ -464,14 +464,12 @@ export function ExportClientModal({
         {/* Header */}
         <div className="px-5 py-3 border-b border-rule flex items-center justify-between gap-4 shrink-0">
           <div>
-            <h2 id="export-modal-title" className="text-dialog-title font-medium text-heading">
-              Eksportuj dla klienta
-            </h2>
+            <h2 id="export-modal-title" className="text-dialog-title font-medium text-heading">{t('Eksportuj dla klienta')}</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Zamknij okno eksportu"
+            aria-label={t('Zamknij okno eksportu')}
             className="p-1.5 text-muted hover:text-ink hover:bg-selected rounded-ui transition-colors"
           >
             <X className="w-4 h-4" aria-hidden="true" />
@@ -489,13 +487,12 @@ export function ExportClientModal({
                     aria-hidden="true"
                   />
                   <div className="text-label text-check space-y-0.5">
-                    <p className="font-medium">
-                      Liczba miejsc oznaczonych jako „do sprawdzenia”: {openVerificationFlags}.
+                    <p className="font-medium">{t('Liczba miejsc oznaczonych jako „do sprawdzenia”:')}{' '}{openVerificationFlags}.
                     </p>
                     {openCitationTypes && (
-                      <p>Rodzaje cytowań do sprawdzenia: {openCitationTypes}.</p>
+                      <p>{t('Rodzaje cytowań do sprawdzenia:')}{' '}{openCitationTypes}.</p>
                     )}
-                    <p>Sprawdź te miejsca przed wysłaniem pliku poza kancelarię.</p>
+                    <p>{t('Sprawdź te miejsca przed wysłaniem pliku poza kancelarię.')}</p>
                   </div>
                 </div>
                 <label className="flex items-start gap-2 pt-0.5 text-label text-check cursor-pointer">
@@ -505,9 +502,7 @@ export function ExportClientModal({
                     onChange={(e) => setConfirmation(e.target.checked ? flaggedNow : null)}
                     className="mt-0.5 accent-check"
                   />
-                  <span>
-                    Potwierdzam sprawdzenie oznaczonych miejsc.
-                  </span>
+                  <span>{t('Potwierdzam sprawdzenie oznaczonych miejsc.')}</span>
                 </label>
               </div>
             )}
@@ -517,22 +512,18 @@ export function ExportClientModal({
               <label
                 htmlFor="lawyer-author-input"
                 className="block text-label font-medium text-ink"
-              >
-                Imię i nazwisko prawnika (zastąpi autora „Asystent” w pliku)
-              </label>
+              >{t('Imię i nazwisko prawnika (zastąpi autora „Asystent” w pliku)')}</label>
               <input
                 id="lawyer-author-input"
                 type="text"
                 value={lawyerAuthor}
                 onChange={(e) => setLawyerAuthor(e.target.value)}
-                placeholder="Wpisz swoje imię i nazwisko (np. adw. Anna Nowak)"
+                placeholder={t('Wpisz swoje imię i nazwisko (np. adw. Anna Nowak)')}
                 required
                 className="w-full px-3 py-1.5 field text-ui"
               />
               {!effectiveAuthorConfigured && trimmedAuthor.length === 0 ? (
-                <p data-testid="export-author-required-hint" className="text-label text-check">
-                  Nie ustawiono jeszcze nazwiska prawnika. Wpisz swoje imię i nazwisko — TropWord zapamięta je do kolejnych eksportów.
-                </p>
+                <p data-testid="export-author-required-hint" className="text-label text-check">{t('Nie ustawiono jeszcze nazwiska prawnika. Wpisz swoje imię i nazwisko — TropWord zapamięta je do kolejnych eksportów.')}</p>
               ) : null}
               {assistantName ? <p className="text-label text-danger">{assistantExportNameMessage}</p> : null}
               {authorValidationError ? <p role="alert" className="text-label text-danger">{authorValidationError}</p> : null}
@@ -540,9 +531,7 @@ export function ExportClientModal({
 
             {/* 2 Export Modes */}
             <fieldset className="space-y-2">
-              <legend className="text-label font-medium text-ink mb-1">
-                Tryb pliku wyjściowego
-              </legend>
+              <legend className="text-label font-medium text-ink mb-1">{t('Tryb pliku wyjściowego')}</legend>
 
               <label
                 className={`flex items-start gap-2.5 p-2.5 border rounded-ui cursor-pointer transition-colors ${
@@ -563,14 +552,12 @@ export function ExportClientModal({
                   className="mt-0.5 accent-primary"
                 />
                 <div className="space-y-0.5 text-label">
-                  <div className="font-medium text-ink">
-                    Wersja ze śledzonymi zmianami (dla drugiej strony)
-                  </div>
-                  <div className="font-mono text-meta text-muted">{stem}.klient.docx</div>
+                  <div className="font-medium text-ink">{t('Wersja ze śledzonymi zmianami (dla drugiej strony)')}</div>
+                  <div className="font-mono text-meta text-muted">{stem}{t('.klient.docx')}</div>
                   <p className="text-muted leading-snug pt-0.5">
                     {result?.mode === 'redline'
-                      ? 'Ta wersja jest gotowa do pobrania.'
-                      : 'Zachowuje oryginalne części dokumentu i otwarte zmiany. Zamienia wyłącznie autora Asystent na nazwisko prawnika, także w wykazie osób, komentarzach, właściwościach dokumentu i danych dodatkowych, oraz ustawia datę zmian Asystenta na czas eksportu do pełnej minuty, sekundy są pomijane.'}
+                      ? t('Ta wersja jest gotowa do pobrania.')
+                      : t('Zachowuje oryginalne części dokumentu i otwarte zmiany. Zamienia wyłącznie autora Asystent na nazwisko prawnika, także w wykazie osób, komentarzach, właściwościach dokumentu i danych dodatkowych, oraz ustawia datę zmian Asystenta na czas eksportu do pełnej minuty, sekundy są pomijane.')}
                   </p>
                 </div>
               </label>
@@ -594,16 +581,14 @@ export function ExportClientModal({
                   className="mt-0.5 accent-primary"
                 />
                 <div className="space-y-0.5 text-label">
-                  <div className="font-medium text-ink">
-                    Wersja czysta (finalna do podpisu)
-                  </div>
-                  <div className="font-mono text-meta text-muted">{stem}.final.docx</div>
+                  <div className="font-medium text-ink">{t('Wersja czysta (finalna do podpisu)')}</div>
+                  <div className="font-mono text-meta text-muted">{stem}{t('.final.docx')}</div>
                   <p className="text-muted leading-snug pt-0.5">
                     {result?.mode === 'clean'
-                      ? 'Ta wersja jest gotowa do pobrania.'
-                      : 'Przyjmuje zmiany własne i Asystenta oraz usuwa komentarze robocze.'}
+                      ? t('Ta wersja jest gotowa do pobrania.')
+                      : t('Przyjmuje zmiany własne i Asystenta oraz usuwa komentarze robocze.')}
                     {!result && isCleanHardBlocked && (
-                      <> Eksport jest zablokowany, gdy zostaje otwarta zmiana innego autora albo zmiana, której TropWord nie potrafi rozstrzygnąć.</>
+                      <>{' '}{t('Eksport jest zablokowany, gdy zostaje otwarta zmiana innego autora albo zmiana, której TropWord nie potrafi rozstrzygnąć.')}</>
                     )}
                   </p>
                 </div>
@@ -613,16 +598,16 @@ export function ExportClientModal({
             {mode === 'clean' && !result && (
               <p className="text-label text-ink">
                 {commentCount === 0
-                  ? 'Liczba komentarzy do usunięcia: 0'
-                  : `Usunięte zostaną komentarze: ${commentCount} (${Array.from(commentsByAuthor,
-                      ([author, count]) => commentsByAuthor.size === 1 ? author : `${author}: ${count}`).join(', ')})`}
+                  ? t('Liczba komentarzy do usunięcia: 0')
+                  : t`Usunięte zostaną komentarze: ${commentCount} (${Array.from(commentsByAuthor,
+                      ([author, count]) => commentsByAuthor.size === 1 ? authorLabel(author) : `${authorLabel(author)}: ${count}`).join(', ')})`}
               </p>
             )}
 
             {/* QA R4 round 3: the clean export merges every Assistant proposal still open; the lawyer is told how many, before. */}
             {mode === 'clean' && !result && openAssistantProposals > 0 && (
               <p role="status" data-testid="clean-open-proposals" className="text-label text-check font-medium">
-                {`Nierozstrzygnięte propozycje Asystenta: ${openAssistantProposals}. Wersja czysta wprowadzi je do tekstu, tak jakby zostały przyjęte. Jeśli którejś nie chcesz, odrzuć ją przed eksportem.`}
+                {t`Nierozstrzygnięte propozycje Asystenta: ${openAssistantProposals}. Wersja czysta wprowadzi je do tekstu, tak jakby zostały przyjęte. Jeśli którejś nie chcesz, odrzuć ją przed eksportem.`}
               </p>
             )}
 
@@ -630,27 +615,23 @@ export function ExportClientModal({
             {mode === 'clean' && onExportPdf && (missingFonts?.length ?? 0) > 0 && !pdfWarningResult && !pdfSuccess && (
               <div
                 role="status"
-                aria-label="Ostrzeżenie o czcionkach PDF"
+                aria-label={t('Ostrzeżenie o czcionkach PDF')}
                 className="p-3 bg-check-soft border border-check-strong rounded-ui space-y-1 text-label text-check"
               >
                 <div className="flex items-start gap-2">
                   <AlertTriangle className="w-4 h-4 text-check shrink-0 mt-0.5" aria-hidden="true" />
                   <div className="space-y-1">
-                    <p className="font-medium">
-                      Uwaga dla eksportu PDF: dokument używa {missingFonts!.length === 1 ? 'czcionki' : 'czcionek'} spoza zestawu PDF.
-                    </p>
+                    <p className="font-medium">{t('Uwaga dla eksportu PDF: dokument używa')}{' '}{missingFonts!.length === 1 ? 'czcionki' : 'czcionek'}{' '}{t('spoza zestawu PDF.')}</p>
                     <ul className="list-disc pl-5 space-y-0.5">
                       {missingFonts!.map((font) => (
                         <li key={font.requested}>
                           {font.altName
-                            ? `„${font.requested}” → zastąpiona przez ${font.substitutedWith} (wg altName: ${font.altName})`
-                            : `„${font.requested}” → zastąpiona przez ${font.substitutedWith}`}
+                            ? t`„${font.requested}” → zastąpiona przez ${font.substitutedWith} (wg altName: ${font.altName})`
+                            : t`„${font.requested}” → zastąpiona przez ${font.substitutedWith}`}
                         </li>
                       ))}
                     </ul>
-                    <p>
-                      Inne szerokości znaków mogą zmienić podział stron i układ podpisów. Zapis PDF nadal jest możliwy po potwierdzeniu; przed wysłaniem do klienta sprawdź wzrokowo gotowy plik PDF.
-                    </p>
+                    <p>{t('Inne szerokości znaków mogą zmienić podział stron i układ podpisów. Zapis PDF nadal jest możliwy po potwierdzeniu; przed wysłaniem do klienta sprawdź wzrokowo gotowy plik PDF.')}</p>
                   </div>
                 </div>
               </div>
@@ -658,11 +639,11 @@ export function ExportClientModal({
 
             {mode === 'redline' && !result && assistantCommentCount !== undefined && (
               assistantCommentCount === 0 ? (
-                <p className="text-label text-ink">Liczba komentarzy Asystenta w pliku: 0.</p>
+                <p className="text-label text-ink">{t('Liczba komentarzy Asystenta w pliku: 0.')}</p>
               ) : (
                 <div className="p-3 border border-edge rounded-ui space-y-1.5 text-label">
                   <p className="text-ink">
-                    {`Komentarze Asystenta w tej wersji: ${assistantCommentCount}. Domyślnie są wewnętrzne i nie trafią do drugiej strony.`}
+                    {t`Komentarze Asystenta w tej wersji: ${assistantCommentCount}. Domyślnie są wewnętrzne i nie trafią do drugiej strony.`}
                   </p>
                   <label className="flex items-start gap-2 cursor-pointer text-ink">
                     <input
@@ -677,7 +658,7 @@ export function ExportClientModal({
                       }}
                       className="mt-0.5 accent-primary"
                     />
-                    <span>{`Dołącz komentarze Asystenta do wersji dla drugiej strony (liczba komentarzy: ${assistantCommentCount})`}</span>
+                    <span>{t`Dołącz komentarze Asystenta do wersji dla drugiej strony (liczba komentarzy: ${assistantCommentCount})`}</span>
                   </label>
                   {assistantThreads.length > 0 && (
                     <details
@@ -689,8 +670,8 @@ export function ExportClientModal({
                       <summary className="cursor-pointer select-none text-meta font-medium text-ink hover:text-heading list-none flex items-center justify-between gap-2 py-0.5 [&::-webkit-details-marker]:hidden">
                         <span>
                           {includedThreadCount > 0
-                            ? `Wybierz konkretne wątki (Wysyłasz ${includedThreadCount} z ${assistantThreads.length} komentarzy)`
-                            : `Wybierz konkretne wątki (0 z ${assistantThreads.length} — pozostają wewnętrzne)`}
+                            ? t`Wybierz konkretne wątki (Wysyłasz ${includedThreadCount} z ${assistantThreads.length} komentarzy)`
+                            : t`Wybierz konkretne wątki (0 z ${assistantThreads.length} — pozostają wewnętrzne)`}
                         </span>
                         <ChevronDown
                           className={`w-3.5 h-3.5 text-muted shrink-0 transition-transform ${threadsExpanded ? 'rotate-180' : ''}`}
@@ -698,9 +679,7 @@ export function ExportClientModal({
                         />
                       </summary>
                       <fieldset className="mt-1.5 space-y-1.5 pl-0.5">
-                        <legend className="text-meta text-muted mb-1">
-                          Albo wybierz wątki, które trafią do drugiej strony (wątek idzie w całości, razem z odpowiedziami):
-                        </legend>
+                        <legend className="text-meta text-muted mb-1">{t('Albo wybierz wątki, które trafią do drugiej strony (wątek idzie w całości, razem z odpowiedziami):')}</legend>
                         {assistantThreads.map((thread) => (
                           <label key={thread.id} className="flex items-start gap-2 cursor-pointer text-ink">
                             <input
@@ -717,8 +696,8 @@ export function ExportClientModal({
                               }}
                               className="mt-0.5 accent-primary"
                             />
-                            <span>{`${thread.preview} (komentarze w wątku: ${thread.comments}${thread.repliesByOthers > 0 ? `, w tym odpowiedzi innych autorów: ${thread.repliesByOthers}` : ''})`}</span>
-                            {selection.changed.includes(thread.id) && <span className="text-check font-medium">zmienił się — sprawdź ponownie</span>}
+                            <span>{t`${thread.preview} (komentarze w wątku: ${thread.comments}${thread.repliesByOthers > 0 ? t`, w tym odpowiedzi innych autorów: ${thread.repliesByOthers}` : ''})`}</span>
+                            {selection.changed.includes(thread.id) && <span className="text-check font-medium">{t('zmienił się — sprawdź ponownie')}</span>}
                           </label>
                         ))}
                       </fieldset>
@@ -726,12 +705,12 @@ export function ExportClientModal({
                   )}
                   {!includeAssistantComments && chosenThreads.length > 0 && (
                     <p className="text-check">
-                      {`Do drugiej strony pójdą wątki: ${chosenThreads.length} z ${assistantThreads.length}, pod nazwiskiem prawnika. Pozostałe wątki Asystenta zostaną usunięte z pliku w całości, także odpowiedzi innych autorów w tych wątkach.`}
+                      {t`Do drugiej strony pójdą wątki: ${chosenThreads.length} z ${assistantThreads.length}, pod nazwiskiem prawnika. Pozostałe wątki Asystenta zostaną usunięte z pliku w całości, także odpowiedzi innych autorów w tych wątkach.`}
                     </p>
                   )}
                   {includeAssistantComments && (
                     <p className="text-check">
-                      {`Komentarze Asystenta (liczba komentarzy: ${assistantCommentCount}) zostaną wysłane do drugiej strony pod nazwiskiem prawnika.`}
+                      {t`Komentarze Asystenta (liczba komentarzy: ${assistantCommentCount}) zostaną wysłane do drugiej strony pod nazwiskiem prawnika.`}
                     </p>
                   )}
                 </div>
@@ -740,8 +719,8 @@ export function ExportClientModal({
 
             {hiddenText && (
               <fieldset className="p-3 border border-check-strong rounded-ui space-y-1.5 text-label">
-                <legend className="px-1 font-medium text-check">{`Tekst ukryty w dokumencie (liczba miejsc: ${hiddenText.places})`}</legend>
-                <p className="text-ink">{`Miejsca: ${hiddenText.locations.join('; ')}. Sprawdzono przebiegi z ukrytym formatowaniem ustawionym bezpośrednio na tekście (nie w stylach): tekst, tekst usunięty, kody pól, symbole i tekst równań.`}</p>
+                <legend className="px-1 font-medium text-check">{t`Tekst ukryty w dokumencie (liczba miejsc: ${hiddenText.places})`}</legend>
+                <p className="text-ink">{t`Miejsca: ${hiddenText.locations.join('; ')}. Sprawdzono przebiegi z ukrytym formatowaniem ustawionym bezpośrednio na tekście (nie w stylach): tekst, tekst usunięty, kody pól, symbole i tekst równań.`}</p>
                 {(hiddenText.previews ?? []).length > 0 && (
                   <ul id="hidden-text-previews" className="list-disc pl-5 text-ink break-words">
                     {(hiddenText.previews ?? []).map((preview) => <li key={preview}>{preview}</li>)}
@@ -750,12 +729,12 @@ export function ExportClientModal({
                 <label className="flex items-start gap-2 cursor-pointer text-ink">
                   <input type="radio" name="hidden-text" id="hidden-text-remove" checked={hiddenDecision?.action === 'remove'}
                     onChange={() => setHiddenChoice({ action: 'remove', fingerprint: hiddenText.fingerprint })} className="mt-0.5 accent-primary" />
-                  <span>Usuń ukryty tekst z pliku dla drugiej strony (kopia robocza zostaje bez zmian)</span>
+                  <span>{t('Usuń ukryty tekst z pliku dla drugiej strony (kopia robocza zostaje bez zmian)')}</span>
                 </label>
                 <label className="flex items-start gap-2 cursor-pointer text-ink">
                   <input type="radio" name="hidden-text" id="hidden-text-keep" checked={hiddenDecision?.action === 'keep'}
                     onChange={() => setHiddenChoice({ action: 'keep', fingerprint: hiddenText.fingerprint })} className="mt-0.5 accent-primary" />
-                  <span>Zachowaj ukryty tekst w pliku: potwierdzam, że ma trafić do drugiej strony</span>
+                  <span>{t('Zachowaj ukryty tekst w pliku: potwierdzam, że ma trafić do drugiej strony')}</span>
                 </label>
               </fieldset>
             )}
@@ -764,7 +743,7 @@ export function ExportClientModal({
             {authorAliasWarnings && authorAliasWarnings.length > 0 && (
               <div
                 role="region"
-                aria-label="Ostrzeżenie o aliasach autora przed eksportem"
+                aria-label={t('Ostrzeżenie o aliasach autora przed eksportem')}
                 data-testid="export-author-alias-warning"
                 className="p-3 bg-check-soft border border-check-strong rounded-ui space-y-2 text-label text-check"
               >
@@ -772,14 +751,14 @@ export function ExportClientModal({
                   <AlertTriangle className="w-4 h-4 text-check shrink-0 mt-0.5" aria-hidden="true" />
                   <p className="font-medium">
                     {authorAliasWarnings.length === 1
-                      ? 'Wykryto prawdopodobny alias własnego autora z innego edytora'
-                      : 'Wykryto prawdopodobne aliasy własnego autora z innego edytora'}
+                      ? t('Wykryto prawdopodobny alias własnego autora z innego edytora')
+                      : t('Wykryto prawdopodobne aliasy własnego autora z innego edytora')}
                   </p>
                 </div>
                 <div className="space-y-2.5">
                   {authorAliasWarnings.map((warning) => (
                     <div key={warning.alias} className="space-y-2">
-                      <p className="text-ink leading-relaxed">{warning.message}</p>
+                      <p className="text-ink leading-relaxed">{tm(warning.message)}</p>
                       {onConfirmAuthorAlias && (
                         <button
                           type="button"
@@ -792,7 +771,7 @@ export function ExportClientModal({
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 text-label font-medium text-ink bg-paper enabled:hover:bg-selected border border-check-strong rounded-ui transition-colors disabled:text-muted disabled:bg-surface"
                         >
                           <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>{`Traktuj „${warning.alias}” jako własnego autora`}</span>
+                          <span>{t`Traktuj „${warning.alias}” jako własnego autora`}</span>
                         </button>
                       )}
                     </div>
@@ -807,9 +786,7 @@ export function ExportClientModal({
                 data-testid="export-confirmed-author-aliases"
                 className="p-3 border border-edge bg-surface rounded-ui text-label text-ink space-y-1.5"
               >
-                <p className="font-medium">
-                  Potwierdzone aliasy własnego autora w tym dokumencie (w .klient.docx zostaną podpisane Twoim nazwiskiem, a w .final.docx zostaną przyjęte):
-                </p>
+                <p className="font-medium">{t('Potwierdzone aliasy własnego autora w tym dokumencie (w .klient.docx zostaną podpisane Twoim nazwiskiem, a w .final.docx zostaną przyjęte):')}</p>
                 <div className="flex flex-wrap gap-2">
                   {confirmedAuthorAliases.map((alias) => (
                     <span
@@ -827,9 +804,7 @@ export function ExportClientModal({
                             runDecision(`revoke-alias:${alias}`, () => onConfirmAuthorAlias(alias, false))
                           }
                           className="text-danger hover:underline disabled:opacity-50"
-                        >
-                          Cofnij
-                        </button>
+                        >{t('Cofnij')}</button>
                       )}
                     </span>
                   ))}
@@ -838,16 +813,16 @@ export function ExportClientModal({
             )}
 
             {!exportListsReady && (
-              <p role="status" className="text-label text-muted">Sprawdzam, czy eksport jest możliwy…</p>
+              <p role="status" className="text-label text-muted">{t('Sprawdzam, czy eksport jest możliwy…')}</p>
             )}
 
             {(resultIsStale || pdfResultIsStale) && (
-              <p role="status" className="text-label text-check">Dokument zmienił się po wygenerowaniu tego pliku. Wygeneruj go ponownie.</p>
+              <p role="status" className="text-label text-check">{t('Dokument zmienił się po wygenerowaniu tego pliku. Wygeneruj go ponownie.')}</p>
             )}
 
             {exportBlockers?.length ? (
               <div role="alert" className="p-3 space-y-1 bg-danger-soft border border-danger-strong rounded-ui text-label text-danger">
-                {exportBlockers.map((message) => <p key={message}>{message}</p>)}
+                {exportBlockers.map((message) => <p key={message}>{tm(message)}</p>)}
               </div>
             ) : null}
 
@@ -856,14 +831,13 @@ export function ExportClientModal({
               <div
                 ref={cleanBlockerRef}
                 role="region"
-                aria-label="Blokada eksportu czystego"
+                aria-label={t('Blokada eksportu czystego')}
                 className="p-3 bg-danger-soft border border-danger-strong rounded-ui space-y-2.5"
               >
                 <div className="flex items-start gap-2.5">
                   <Lock className="w-4 h-4 text-danger shrink-0 mt-0.5" aria-hidden="true" />
                   <div className="text-label text-danger space-y-1">
-                    <p className="font-medium">
-                      Eksport czysty zablokowany (liczba zmian: {cleanExportChanges.length})
+                    <p className="font-medium">{t('Eksport czysty zablokowany (liczba zmian:')}{' '}{cleanExportChanges.length})
                     </p>
                   </div>
                 </div>
@@ -874,11 +848,11 @@ export function ExportClientModal({
                     <div key={ch.changeId} className="p-3 text-label space-y-2">
                       <div className="flex items-center justify-between gap-2 text-meta text-muted">
                         <div className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5">
-                          <span className="font-medium text-ink">{ch.author}</span>
+                          <span className="font-medium text-ink">{authorLabel(ch.author)}</span>
                           <span aria-hidden="true">·</span>
                           <span className="font-mono text-muted" title={ch.anchorId} data-anchor-id={ch.anchorId}>{humanLocationLabel(ch.locationLabel, ch.anchorId, anchorLabel)}</span>
                           {ch.needsVerification && (
-                            <span className="px-1.5 py-0.5 text-meta font-medium text-check bg-check-strong border border-check-strong rounded-ui">Do sprawdzenia</span>
+                            <span className="px-1.5 py-0.5 text-meta font-medium text-check bg-check-strong border border-check-strong rounded-ui">{t('Do sprawdzenia')}</span>
                           )}
                         </div>
                       </div>
@@ -887,13 +861,13 @@ export function ExportClientModal({
                         <div className="min-w-0 flex-1 space-y-1 doc-prose text-label whitespace-pre-wrap wrap-anywhere">
                           {ch.oldText && (
                             <p className="text-danger bg-danger-soft px-2 py-0.5 rounded-ui">
-                              <span className="font-medium">Przed zmianą:</span>{' '}
+                              <span className="font-medium">{t('Przed zmianą:')}</span>{' '}
                               <span className="line-through">{ch.oldText}</span>
                             </p>
                           )}
                           {ch.newText && (
                             <p className="text-confirm bg-confirm-soft px-2 py-0.5 rounded-ui">
-                              <span className="font-medium">Po zmianie:</span>{' '}
+                              <span className="font-medium">{t('Po zmianie:')}</span>{' '}
                               {ch.newText}
                             </p>
                           )}
@@ -913,7 +887,7 @@ export function ExportClientModal({
                                 className="inline-flex items-center gap-1 px-2.5 py-1 text-meta font-medium text-confirm bg-confirm-soft enabled:hover:bg-confirm-strong border border-confirm-strong rounded-ui transition-colors disabled:text-muted disabled:bg-surface"
                               >
                                 <Check className="w-3 h-3" aria-hidden="true" />
-                                <span>Przyjmij</span>
+                                <span>{t('Przyjmij')}</span>
                               </button>
                             )}
                             {isChangeActionAvailable(ch, 'reject') && (
@@ -926,7 +900,7 @@ export function ExportClientModal({
                                 className="inline-flex items-center gap-1 px-2.5 py-1 text-meta font-medium text-danger bg-paper enabled:hover:bg-danger-soft border border-rule enabled:hover:border-danger-strong rounded-ui transition-colors disabled:text-muted disabled:bg-surface"
                               >
                                 <X className="w-3 h-3" aria-hidden="true" />
-                                <span>Odrzuć</span>
+                                <span>{t('Odrzuć')}</span>
                               </button>
                             )}
                           </div>
@@ -949,12 +923,12 @@ export function ExportClientModal({
                           <button
                             type="button"
                             disabled={busyDecisionId !== null || flaggedCount > 0}
-                            title={flaggedCount > 0 ? 'Zmiany oznaczone jako „do sprawdzenia” rozstrzygnij pojedynczo.' : undefined}
+                            title={flaggedCount > 0 ? t('Zmiany oznaczone jako „do sprawdzenia” rozstrzygnij pojedynczo.') : undefined}
                             onClick={() => runDecision(`accept-all:${author}`, () => onAcceptAllByAuthor(author))}
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-label font-medium text-confirm bg-paper enabled:hover:bg-confirm-soft border border-confirm-strong rounded-ui transition-colors disabled:text-muted disabled:bg-surface"
                           >
                             <CheckCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>{`Przyjmij zmiany autora ${author}`}</span>
+                            <span>{t`Przyjmij zmiany autora ${authorLabel(author)}`}</span>
                           </button>
                         )}
                         {canReject && (
@@ -965,12 +939,12 @@ export function ExportClientModal({
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-label font-medium text-danger bg-paper enabled:hover:bg-danger-strong border border-danger-strong rounded-ui transition-colors disabled:text-muted disabled:bg-surface"
                           >
                             <X className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>{`Odrzuć zmiany autora ${author}`}</span>
+                            <span>{t`Odrzuć zmiany autora ${authorLabel(author)}`}</span>
                           </button>
                         )}
                         {canAccept && flaggedCount > 0 && (
                           <p className="basis-full text-meta text-danger">
-                            {`Liczba zmian autora „${author}” oznaczonych jako „do sprawdzenia”: ${flaggedCount}. Przyjmij je pojedynczo przy każdej zmianie.`}
+                            {t`Liczba zmian autora „${authorLabel(author)}” oznaczonych jako „do sprawdzenia”: ${flaggedCount}. Przyjmij je pojedynczo przy każdej zmianie.`}
                           </p>
                         )}
                       </div>
@@ -983,14 +957,14 @@ export function ExportClientModal({
             <div ref={outcomeRef} className="space-y-4">
             {error && (
               <p className="text-label text-danger bg-danger-soft border border-danger-strong rounded-ui px-3 py-2">
-                {error}
+                {tm(error)}
               </p>
             )}
 
             {/* R-UX2: .klient.docx / .final.docx already exists — requires explicit overwrite checkbox */}
             {docxExistsResult && (
               <div role="alert" className="p-3.5 text-label text-danger bg-danger-soft border border-danger-strong rounded-ui space-y-2.5">
-                <p>{docxExistsResult.reason}</p>
+                <p>{tm(docxExistsResult.reason)}</p>
                 <label className="flex items-start gap-2 cursor-pointer text-ink">
                   <input
                     type="checkbox"
@@ -998,7 +972,7 @@ export function ExportClientModal({
                     onChange={(e) => setDocxOverwrite(e.target.checked)}
                     className="mt-0.5 accent-primary"
                   />
-                  <span>{`Nadpisz istniejący plik ${docxExistsResult.outputFileName ?? `${stem}${mode === 'redline' ? '.klient.docx' : '.final.docx'}`}`}</span>
+                  <span>{t`Nadpisz istniejący plik ${docxExistsResult.outputFileName ?? `${stem}${mode === 'redline' ? '.klient.docx' : '.final.docx'}`}`}</span>
                 </label>
               </div>
             )}
@@ -1006,14 +980,14 @@ export function ExportClientModal({
             {/* R6c: PDF hard refusal (no override allowed) */}
             {pdfHardRefusal && (
               <div role="alert" className="p-3.5 text-label text-danger bg-danger-soft border border-danger-strong rounded-ui">
-                <p>{pdfHardRefusal.reason}</p>
+                <p>{tm(pdfHardRefusal.reason)}</p>
               </div>
             )}
 
             {/* R6c: PDF already exists — requires explicit overwrite checkbox */}
             {pdfExistsResult && (
               <div role="alert" className="p-3.5 text-label text-danger bg-danger-soft border border-danger-strong rounded-ui space-y-2.5">
-                <p>{pdfExistsResult.reason}</p>
+                <p>{tm(pdfExistsResult.reason)}</p>
                 <label className="flex items-start gap-2 cursor-pointer text-ink">
                   <input
                     type="checkbox"
@@ -1021,7 +995,7 @@ export function ExportClientModal({
                     onChange={(e) => setPdfOverwrite(e.target.checked)}
                     className="mt-0.5 accent-primary"
                   />
-                  <span>{`Nadpisz istniejący plik ${pdfExistsResult.outputFileName ?? `${stem}.final.pdf`}`}</span>
+                  <span>{t`Nadpisz istniejący plik ${pdfExistsResult.outputFileName ?? `${stem}.final.pdf`}`}</span>
                 </label>
               </div>
             )}
@@ -1049,20 +1023,18 @@ export function ExportClientModal({
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-medium text-confirm flex items-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4 text-confirm" aria-hidden="true" />
-                    <span>Zapisano: {pdfSuccess.outputFileName}</span>
+                    <span>{t('Zapisano:')}{' '}{pdfSuccess.outputFileName}</span>
                   </span>
                   <span className="font-mono text-confirm tabular-nums">
-                    {(pdfSuccess.sizeBytes / 1024).toFixed(1)} KB
-                  </span>
+                    {(pdfSuccess.sizeBytes / 1024).toFixed(1)}{' '}{t('KB')}</span>
                 </div>
                 <div className="text-confirm space-y-1">
-                  <p>{`Liczba stron: ${pdfSuccess.pageCount}. Plik powstał z czystej wersji dokumentu, bez śledzonych zmian i komentarzy.`}</p>
+                  <p>{t`Liczba stron: ${pdfSuccess.pageCount}. Plik powstał z czystej wersji dokumentu, bez śledzonych zmian i komentarzy.`}</p>
                   {pdfSuccess.warnings.map(stripStalePdfConfirmationPrompt).map((msg) => (
                     <p key={msg} className="text-check">{msg}</p>
                   ))}
-                  <div className="font-mono text-meta text-confirm">
-                    Oryginał SHA-256 ({pdfSuccess.originalSha256.slice(0, 14)}…):{' '}
-                    {pdfSuccess.originalIntact ? '1:1 nietknięty' : 'UWAGA: zmieniony'}
+                  <div className="font-mono text-meta text-confirm">{t('Oryginał SHA-256 (')}{pdfSuccess.originalSha256.slice(0, 14)}…):{' '}
+                    {pdfSuccess.originalIntact ? t('1:1 nietknięty') : t('UWAGA: zmieniony')}
                   </div>
                 </div>
                 <div className="pt-1">
@@ -1072,7 +1044,7 @@ export function ExportClientModal({
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-label font-medium text-on-primary bg-confirm hover:bg-primary rounded-ui transition-colors"
                   >
                     <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Pobierz {pdfSuccess.outputFileName}</span>
+                    <span>{t('Pobierz')}{' '}{pdfSuccess.outputFileName}</span>
                   </a>
                 </div>
               </div>
@@ -1084,47 +1056,42 @@ export function ExportClientModal({
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-medium text-confirm flex items-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4 text-confirm" aria-hidden="true" />
-                    <span>Wygenerowano: {result.outputFileName}</span>
+                    <span>{t('Wygenerowano:')}{' '}{result.outputFileName}</span>
                   </span>
                   <span className="font-mono text-confirm tabular-nums">
-                    {(result.sizeBytes / 1024).toFixed(1)} KB
-                  </span>
+                    {(result.sizeBytes / 1024).toFixed(1)}{' '}{t('KB')}</span>
                 </div>
 
                 <div className="text-confirm space-y-1">
                   <div className="flex items-center gap-1.5">
                     <ShieldCheck className="w-3.5 h-3.5 text-confirm shrink-0" aria-hidden="true" />
-                    <span>
-                      Kontrola pliku ({polishCount(result.leakAudit.scannedFiles, 'część', 'części', 'części')}).
-                      Liczba blokujących wyników skanu pakietu (pary część–ciąg): <strong>{result.leakAudit.leaks.length}</strong>,
-                      w tym dotyczących nazwy „{result.authorMappedFrom}”: <strong>{result.assistantLeakCount}</strong>.
+                    <span>{t('Kontrola pliku (')}{countText(result.leakAudit.scannedFiles, 'część', 'części', 'części')}{t('). Liczba blokujących wyników skanu pakietu (pary część–ciąg):')}{' '}<strong>{result.leakAudit.leaks.length}</strong>{t(', w tym dotyczących nazwy „')}{result.authorMappedFrom}”: <strong>{result.assistantLeakCount}</strong>.
                     </span>
                   </div>
                   {result.mode === 'clean' ? (
-                    <p>Plik nie zawiera śledzonych zmian ani komentarzy.</p>
+                    <p>{t('Plik nie zawiera śledzonych zmian ani komentarzy.')}</p>
                   ) : (
                     <>
                       {result.authorRemappedCount > 0 && (
-                        <p>Nazwę autora „{result.authorMappedFrom}” zamieniono na „{result.authorMappedTo}”.</p>
+                        <p>{t('Nazwę autora „')}{result.authorMappedFrom}{t('” zamieniono na „')}{result.authorMappedTo}”.</p>
                       )}
                       {result.authorRemappedCount > 0 && result.revisionDateUpdatedCount > 0 && (
-                        <p>Data nadana zmianom tego autora: {formatLocalDateTime(result.exportDateMinute)}</p>
+                        <p>{t('Data nadana zmianom tego autora:')}{' '}{formatLocalDateTime(result.exportDateMinute)}</p>
                       )}
-                      <p>Usunięto z pliku dane o edycji w Wordzie (liczba wpisów: {result.rsidStrippedCount}).</p>
+                      <p>{t('Usunięto z pliku dane o edycji w Wordzie (liczba wpisów:')}{' '}{result.rsidStrippedCount}).</p>
                       {(result.assistantCommentsExcluded ?? 0) > 0 && (
-                        <p>{`Komentarze Asystenta pominięte w pliku: ${result.assistantCommentsExcluded}.`}</p>
+                        <p>{t`Komentarze Asystenta pominięte w pliku: ${result.assistantCommentsExcluded}.`}</p>
                       )}
                       {(result.assistantCommentsIncluded ?? 0) > 0 && (
-                        <p>{`Komentarze Asystenta w pliku, pod nazwiskiem „${result.authorMappedTo}”: ${result.assistantCommentsIncluded}.`}</p>
+                        <p>{t`Komentarze Asystenta w pliku, pod nazwiskiem „${result.authorMappedTo}”: ${result.assistantCommentsIncluded}.`}</p>
                       )}
                     </>
                   )}
                   {(result.leakAudit.reported?.length ?? 0) > 0 && (
-                    <p>{`W treści lub w nazwach stylów pliku występują ciągi z listy kontrolnej (liczba par plik–ciąg: ${result.leakAudit.reported?.length}). To nie blokuje eksportu.`}</p>
+                    <p>{t`W treści lub w nazwach stylów pliku występują ciągi z listy kontrolnej (liczba par plik–ciąg: ${result.leakAudit.reported?.length}). To nie blokuje eksportu.`}</p>
                   )}
-                  <div className="font-mono text-meta text-confirm">
-                    Oryginał SHA-256 ({result.originalSha256.slice(0, 14)}…):{' '}
-                    {result.originalIntact ? '1:1 nietknięty' : 'UWAGA: zmieniony'}
+                  <div className="font-mono text-meta text-confirm">{t('Oryginał SHA-256 (')}{result.originalSha256.slice(0, 14)}…):{' '}
+                    {result.originalIntact ? t('1:1 nietknięty') : t('UWAGA: zmieniony')}
                   </div>
                 </div>
 
@@ -1135,7 +1102,7 @@ export function ExportClientModal({
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-label font-medium text-on-primary bg-confirm hover:bg-primary rounded-ui transition-colors"
                   >
                     <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Pobierz {result.outputFileName}</span>
+                    <span>{t('Pobierz')}{' '}{result.outputFileName}</span>
                   </a>
                 </div>
               </div>
@@ -1148,15 +1115,7 @@ export function ExportClientModal({
               >
                 <Lock className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--tw-task)' }} aria-hidden="true" />
                 <span>
-                  {`Masz ${openLawyerTasksCount} ${
-                    openLawyerTasksCount === 1
-                      ? 'otwarte zadanie'
-                      : openLawyerTasksCount % 10 >= 2 &&
-                          openLawyerTasksCount % 10 <= 4 &&
-                          (openLawyerTasksCount % 100 < 10 || openLawyerTasksCount % 100 >= 20)
-                        ? 'otwarte zadania'
-                        : 'otwartych zadań'
-                  } dla Asystenta — pozostają prywatne i nie trafią do żadnego pliku.`}
+                  {t`Masz ${countText(openLawyerTasksCount, 'otwarte zadanie', 'otwarte zadania', 'otwartych zadań')} dla Asystenta — pozostają prywatne i nie trafią do żadnego pliku.`}
                 </span>
               </p>
             )}
@@ -1168,9 +1127,7 @@ export function ExportClientModal({
               type="button"
               onClick={onClose}
               className="px-3.5 py-1.5 text-label font-medium text-ink hover:bg-selected rounded-ui transition-colors"
-            >
-              Zamknij
-            </button>
+            >{t('Zamknij')}</button>
             <button
               type="submit"
               disabled={!canProceed || (Boolean(docxExistsResult) && !docxOverwrite)}
@@ -1179,10 +1136,10 @@ export function ExportClientModal({
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
               <span>
                 {isExporting
-                  ? 'Eksportowanie…'
+                  ? t('Eksportowanie…')
                   : mode === 'redline'
-                    ? 'Generuj .klient.docx'
-                    : 'Generuj .final.docx'}
+                    ? t('Generuj .klient.docx')
+                    : t('Generuj .final.docx')}
               </span>
             </button>
             {mode === 'clean' && onExportPdf && (
@@ -1198,7 +1155,7 @@ export function ExportClientModal({
                   className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-label font-medium text-on-primary bg-check hover:bg-primary rounded-ui transition-colors disabled:opacity-50"
                 >
                   <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{isExportingPdf ? 'Zapisywanie PDF…' : 'Zapisz mimo to'}</span>
+                  <span>{isExportingPdf ? t('Zapisywanie PDF…') : t('Zapisz mimo to')}</span>
                 </button>
               ) : (
                 <button
@@ -1208,7 +1165,7 @@ export function ExportClientModal({
                   className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-label font-medium text-ink bg-paper hover:bg-selected border border-rule rounded-ui transition-colors disabled:text-muted disabled:bg-surface"
                 >
                   <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{isExportingPdf ? 'Zapisywanie PDF…' : 'Zapisz PDF'}</span>
+                  <span>{isExportingPdf ? t('Zapisywanie PDF…') : t('Zapisz PDF')}</span>
                 </button>
               )
             )}

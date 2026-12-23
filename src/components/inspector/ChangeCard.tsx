@@ -2,7 +2,9 @@ import { humanLocationLabel, useAnchorLabeler } from '../para-label';
 import { memo } from 'react';
 import { AlertTriangle, ArrowUpRight, Check, X } from 'lucide-react';
 import { isChangeActionAvailable, type TrackedChangeSummary } from '../../core/types';
-import { emptyChangeDescription, formatVerificationDisplay, trackedChangePlaceholder } from '../../core/legal-audit';
+import { emptyChangeDescription, trackedChangePlaceholder } from '../../core/legal-audit';
+import { changeReason, verificationText } from './inspector-format';
+import { authorLabel, t, tm, useLang } from '../../i18n';
 
 interface ChangeCardProps {
   change: TrackedChangeSummary;
@@ -21,9 +23,10 @@ function ChangeCardImpl({
   onAcceptChange,
   onRejectChange,
 }: ChangeCardProps) {
+  useLang(); // memo: re-render when the interface language changes
   const anchorLabel = useAnchorLabeler();
   const isAssistant = change.author === 'Asystent';
-  const placeholder = trackedChangePlaceholder(change) ?? emptyChangeDescription(change);
+  const placeholder = tm(trackedChangePlaceholder(change) ?? emptyChangeDescription(change));
   return (
                   <div
                     data-change-id={change.changeId}
@@ -59,28 +62,24 @@ function ChangeCardImpl({
                           </span>
                           <span aria-hidden="true">·</span>
                           <span className={isAssistant ? 'text-check font-medium' : ''}>
-                            {change.author}
+                            {authorLabel(change.author)}
                           </span>
                           {change.approved && (
                             <>
                               <span aria-hidden="true">·</span>
                               <span
                                 data-testid="change-approved"
-                                title="Przyjęta przez Ciebie. W wersji dla klienta zostaje zmianą śledzoną pod Twoim nazwiskiem; w wersji czystej trafi do tekstu."
+                                title={t('Przyjęta przez Ciebie. W wersji dla klienta zostaje zmianą śledzoną pod Twoim nazwiskiem; w wersji czystej trafi do tekstu.')}
                                 className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-ui bg-selected text-ink border border-rule font-medium"
                               >
-                                <Check className="w-3 h-3 shrink-0" aria-hidden="true" />
-                                przyjęta · trafi do klienta jako zmiana
-                              </span>
+                                <Check className="w-3 h-3 shrink-0" aria-hidden="true" />{t('przyjęta · trafi do klienta jako zmiana')}</span>
                             </>
                           )}
                           {change.needsVerification && (
                             <>
                               <span aria-hidden="true">·</span>
                               <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-ui bg-check-soft text-check border border-check-strong/70 font-medium">
-                                <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" />
-                                do sprawdzenia
-                              </span>
+                                <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" />{t('do sprawdzenia')}</span>
                             </>
                           )}
                         </div>
@@ -89,9 +88,9 @@ function ChangeCardImpl({
                         <button
                           type="button"
                           onClick={() => onJumpToAnchor(change.anchorId, change.changeId)}
-                          aria-label={`Przejdź do miejsca w dokumencie: ${humanLocationLabel(change.locationLabel, change.anchorId, anchorLabel)}`}
+                          aria-label={t`Przejdź do miejsca w dokumencie: ${humanLocationLabel(change.locationLabel, change.anchorId, anchorLabel)}`}
                           data-anchor-id={change.anchorId}
-                          title="Przewiń dokument do tego miejsca"
+                          title={t('Przewiń dokument do tego miejsca')}
                           className="p-1 text-muted hover:text-ink hover:bg-selected rounded-ui transition-colors shrink-0"
                         >
                           <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -109,9 +108,7 @@ function ChangeCardImpl({
                       {change.newText ? (
                         <p className={`text-confirm px-2 py-0.5 rounded-ui ${isSelected ? 'bg-confirm-soft' : 'bg-confirm-soft/75'}`}>
                           {change.kind === 'insert_paragraph' && (
-                            <span className="font-sans text-meta font-medium text-confirm mr-1.5">
-                              Nowy akapit:
-                            </span>
+                            <span className="font-sans text-meta font-medium text-confirm mr-1.5">{t('Nowy akapit:')}</span>
                           )}
                           {change.newText}
                         </p>
@@ -125,14 +122,13 @@ function ChangeCardImpl({
                     {/* Dlaczego + podstawa prawna */}
                     {change.reason && (
                       <p className="mt-1.5 text-meta text-muted leading-relaxed">
-                        <span className="font-medium text-ink">Dlaczego: </span>
-                        {change.reason}
+                        <span className="font-medium text-ink">{t('Dlaczego:')}{' '}</span>
+                        {changeReason(change.reason)}
                       </p>
                     )}
 
                     {(change.legalBasis.length > 0 || change.detectedCitations.length > 0) && (
-                      <p className="mt-1 text-meta text-check font-mono break-words leading-relaxed">
-                        Podstawa:{' '}
+                      <p className="mt-1 text-meta text-check font-mono break-words leading-relaxed">{t('Podstawa:')}{' '}
                         {Array.from(
                           new Set([...change.legalBasis, ...change.detectedCitations])
                         ).join(' · ')}
@@ -147,7 +143,7 @@ function ChangeCardImpl({
                             className="text-meta text-muted leading-relaxed"
                           >
                             <span className="font-mono text-ink">{v.citation.text}:</span>{' '}
-                            <span className="whitespace-break-spaces">{formatVerificationDisplay(v)}</span>
+                            <span className="whitespace-break-spaces">{verificationText(v)}</span>
                           </p>
                         ))}
                       </div>
@@ -166,7 +162,7 @@ function ChangeCardImpl({
                               className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-label font-medium text-confirm bg-confirm-soft hover:bg-confirm-strong border border-confirm-strong rounded-ui transition-colors"
                             >
                               <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                              <span>Przyjmij</span>
+                              <span>{t('Przyjmij')}</span>
                               <kbd className="ml-0.5 font-mono text-[10px] opacity-65">A</kbd>
                             </button>
                           )}
@@ -177,7 +173,7 @@ function ChangeCardImpl({
                               className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-label font-medium text-danger bg-card hover:bg-danger-soft border border-edge hover:border-danger-strong rounded-ui transition-colors"
                             >
                               <X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                              <span>Odrzuć</span>
+                              <span>{t('Odrzuć')}</span>
                               <kbd className="ml-0.5 font-mono text-[10px] opacity-65">R</kbd>
                             </button>
                           )}
@@ -186,9 +182,7 @@ function ChangeCardImpl({
                           <p
                             data-testid="editor-focus-hint"
                             className="mt-1.5 text-[11px] leading-4 text-muted"
-                          >
-                            Kursor w dokumencie — kliknij panel lub naciśnij Esc, aby używać skrótów A / R
-                          </p>
+                          >{t('Kursor w dokumencie — kliknij panel lub naciśnij Esc, aby używać skrótów A / R')}</p>
                         )}
                       </>
                     ) : (
@@ -200,7 +194,7 @@ function ChangeCardImpl({
                             className="inline-flex items-center gap-1 px-2 py-0.5 text-meta font-medium text-confirm hover:bg-confirm-soft rounded-ui transition-colors"
                           >
                             <Check className="w-3 h-3 shrink-0" aria-hidden="true" />
-                            <span>Przyjmij</span>
+                            <span>{t('Przyjmij')}</span>
                           </button>
                         )}
                         {isChangeActionAvailable(change, 'reject') && (
@@ -210,7 +204,7 @@ function ChangeCardImpl({
                             className="inline-flex items-center gap-1 px-2 py-0.5 text-meta font-medium text-danger hover:bg-danger-soft rounded-ui transition-colors"
                           >
                             <X className="w-3 h-3 shrink-0" aria-hidden="true" />
-                            <span>Odrzuć</span>
+                            <span>{t('Odrzuć')}</span>
                           </button>
                         )}
                       </div>

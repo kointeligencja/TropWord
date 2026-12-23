@@ -14,6 +14,7 @@ import { HandoffSteps } from './HandoffSteps';
 import { LawyerTasksSection, type LawyerTasksSectionProps } from './LawyerTasksSection';
 import { describeRemainingChanges, type ReviewHandoffExportInfo } from './inspector-format';
 import { ScopeFilterRow, SearchFilterDrawer } from './InspectorTabsHeader';
+import { authorLabel, t } from '../../i18n';
 
 interface ChangesTabProps {
   scope: ReviewScope;
@@ -227,7 +228,7 @@ export function ChangesTab({
           {/* Screen-reader status for active change selection */}
           <div className="sr-only" aria-live="polite" aria-atomic="true">
             {activeChange
-              ? `Wybrana zmiana ${activeChangeIndex + 1} z ${visibleChanges.length}: ${humanLocationLabel(activeChange.locationLabel, activeChange.anchorId, anchorLabel)}, ${activeChange.author}.`
+              ? t`Wybrana zmiana ${activeChangeIndex + 1} z ${visibleChanges.length}: ${humanLocationLabel(activeChange.locationLabel, activeChange.anchorId, anchorLabel)}, ${authorLabel(activeChange.author)}.`
               : ''}
           </div>
 
@@ -245,18 +246,16 @@ export function ChangesTab({
               >
                 <p className="font-medium text-gap flex items-start gap-2">
                   <span className="trop-dot bg-gap-dot mt-1.5" aria-hidden="true" />
-                  <span>{`Nie znaleziono w pliku komentarzy oznaczonych jako wewnętrzne (liczba: ${lostInternalMarks.length}). Eksport dla drugiej strony jest zablokowany, dopóki nie zdejmiesz starego oznaczenia i nie oznaczysz komentarza jeszcze raz.`}</span>
+                  <span>{t`Nie znaleziono w pliku komentarzy oznaczonych jako wewnętrzne (liczba: ${lostInternalMarks.length}). Eksport dla drugiej strony jest zablokowany, dopóki nie zdejmiesz starego oznaczenia i nie oznaczysz komentarza jeszcze raz.`}</span>
                 </p>
                 {lostInternalMarks.map((mark) => (
                   <div key={mark.stableId} className="flex items-center justify-between gap-3">
-                    <span className="text-muted truncate">{`„${mark.preview || '(bez tekstu)'}”`}</span>
+                    <span className="text-muted truncate">{`„${mark.preview || t('(bez tekstu)')}”`}</span>
                     <button
                       type="button"
                       onClick={() => onSetCommentInternal(mark.stableId, false)}
                       className="text-ink font-medium hover:underline shrink-0"
-                    >
-                      Zdejmij oznaczenie
-                    </button>
+                    >{t('Zdejmij oznaczenie')}</button>
                   </div>
                 ))}
               </div>
@@ -265,19 +264,13 @@ export function ChangesTab({
             {visibleChanges.length === 0 ? (
               hasTextOrAuthorFilter ? (
                 <div className="px-4 py-8 text-center space-y-2">
-                  <p className="text-ui font-medium text-heading">
-                    Brak zmian pasujących do filtrów
-                  </p>
-                  <p className="text-label text-muted leading-relaxed">
-                    Zmień szukaną frazę albo wybór autora, aby zobaczyć pozostałe zmiany.
-                  </p>
+                  <p className="text-ui font-medium text-heading">{t('Brak zmian pasujących do filtrów')}</p>
+                  <p className="text-label text-muted leading-relaxed">{t('Zmień szukaną frazę albo wybór autora, aby zobaczyć pozostałe zmiany.')}</p>
                   <button
                     type="button"
                     onClick={onClearFilters}
                     className="px-2.5 py-1 text-meta font-medium action-secondary transition-colors"
-                  >
-                    Wyczyść filtry
-                  </button>
+                  >{t('Wyczyść filtry')}</button>
                 </div>
               ) : scope === 'assistant' || (scope === 'all' && trackedChanges.length === 0) ? (
                 <HandoffSteps
@@ -295,22 +288,18 @@ export function ChangesTab({
                 />
               ) : scope === 'needs_attention' ? (
                 <div className="px-4 py-10 text-center space-y-2">
-                  <p className="text-ui font-medium text-heading">
-                    Brak pozycji do sprawdzenia
-                  </p>
-                  <p className="text-label text-muted leading-relaxed">
-                    Żadna zmiana ani komentarz nie ma otwartej flagi „do sprawdzenia” ani blokady zapisu.
-                  </p>
+                  <p className="text-ui font-medium text-heading">{t('Brak pozycji do sprawdzenia')}</p>
+                  <p className="text-label text-muted leading-relaxed">{t('Żadna zmiana ani komentarz nie ma otwartej flagi „do sprawdzenia” ani blokady zapisu.')}</p>
                 </div>
               ) : (
                 <div className="px-4 py-10 text-center space-y-2">
                   <p className="text-ui font-medium text-heading">
-                    {trackedChanges.length > 0 ? 'Brak otwartych zmian Asystenta' : 'Brak otwartych propozycji zmian'}
+                    {trackedChanges.length > 0 ? t('Brak otwartych zmian Asystenta') : t('Brak otwartych propozycji zmian')}
                   </p>
                   <p className="text-label text-muted leading-relaxed">
                     {trackedChanges.length > 0
                       ? describeRemainingChanges({ own: ownRemainingCount, foreign: trackedChanges.length - ownRemainingCount }).hint
-                      : 'Wszystkie zmiany zostały rozstrzygnięte albo nowa propozycja jeszcze nie wpłynęła.'}
+                      : t('Wszystkie zmiany zostały rozstrzygnięte albo nowa propozycja jeszcze nie wpłynęła.')}
                   </p>
                 </div>
               )
@@ -336,12 +325,11 @@ export function ChangesTab({
                         ) : (
                           <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                         )}
-                        <span className="truncate font-medium text-ink">
-                          Zmiany techniczne (spacje, znaki akapitu): {technicalChanges.length}
+                        <span className="truncate font-medium text-ink">{t('Zmiany techniczne (spacje, znaki akapitu):')}{' '}{technicalChanges.length}
                         </span>
                       </span>
                       <span className="text-[11px] shrink-0">
-                        {technicalExpanded ? 'Ukryj' : 'Pokaż'}
+                        {technicalExpanded ? t('Ukryj') : t('Pokaż')}
                       </span>
                     </button>
                     {technicalExpanded && (
@@ -383,20 +371,19 @@ export function ChangesTab({
                 type="button"
                 onClick={() => onAcceptAllAi(eligibleAssistantIds)}
                 disabled={isAcceptingAllAi}
-                title="Zmiany oznaczone jako „do sprawdzenia” rozstrzygnij osobno."
+                title={t('Zmiany oznaczone jako „do sprawdzenia” rozstrzygnij osobno.')}
                 className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-meta font-medium action-secondary transition-colors whitespace-nowrap"
               >
                 <CheckCheck className="w-3.5 h-3.5 text-confirm shrink-0" aria-hidden="true" />
-                <span>Przyjmij zmiany Asystenta ({eligibleAssistantIds.length})</span>
+                <span>{t('Przyjmij zmiany Asystenta (')}{eligibleAssistantIds.length})</span>
               </button>
               {assistantChanges.length > eligibleAssistantIds.length && (
                 <p
                   data-testid="bulk-accept-caption"
                   className="mt-1 text-center text-[11px] leading-4 text-muted tabular-nums"
                 >
-                  {eligibleAssistantIds.length} z {assistantChanges.length} gotowych ·{' '}
-                  {assistantChanges.length - eligibleAssistantIds.length} wymaga ręcznej decyzji
-                </p>
+                  {eligibleAssistantIds.length} z {assistantChanges.length}{' '}{t('gotowych ·')}{' '}
+                  {assistantChanges.length - eligibleAssistantIds.length}{' '}{t('wymaga ręcznej decyzji')}</p>
               )}
             </div>
           )}
