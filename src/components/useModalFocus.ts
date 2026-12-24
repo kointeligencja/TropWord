@@ -10,6 +10,19 @@ export function focusableIn(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !el.closest('[inert]') && el.getClientRects().length > 0);
 }
 
+let handedOff: HTMLElement | null = null;
+
+/**
+ * One window opens another (command palette -> "Nowy dokument"): until the second one is there, nothing has the focus, so
+ * keys typed meanwhile cannot land in the contract. The second window gives the focus back to `element` when it closes.
+ */
+export function handOffFocus(element: HTMLElement | null): void {
+  handedOff = element;
+}
+
+/** Nothing has the focus (the element that had it is gone). */
+export const focusIsFree = (): boolean => !document.activeElement || document.activeElement === document.body;
+
 /**
  * QA R4 F2: a modal dialog takes the keyboard focus when it opens (`initial` or its first focusable element), keeps Tab and
  * Shift+Tab inside itself (so typing can never land in the contract behind it), and gives the focus back to the element
@@ -19,7 +32,8 @@ export function useModalFocus(dialogRef: RefObject<HTMLElement | null>, initialR
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previous = focusIsFree() ? handedOff : document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    handedOff = null;
     const first = initialRef?.current ?? focusableIn(dialog)[0] ?? dialog;
     if (first === dialog && !dialog.hasAttribute('tabindex')) dialog.setAttribute('tabindex', '-1');
     if (!dialog.contains(document.activeElement)) first.focus({ preventScroll: true });
@@ -51,7 +65,8 @@ export function useModalFocus(dialogRef: RefObject<HTMLElement | null>, initialR
     return () => {
       document.removeEventListener('keydown', onKeyDown, true);
       document.removeEventListener('focusin', onFocusIn, true);
-      if (previous?.isConnected) previous.focus({ preventScroll: true });
+      // Whoever took the focus on purpose while the dialog was closing keeps it.
+      if (previous?.isConnected && focusIsFree()) previous.focus({ preventScroll: true });
     };
   }, [dialogRef, initialRef]);
 }

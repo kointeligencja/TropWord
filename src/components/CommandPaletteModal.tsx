@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Command, Search, X } from 'lucide-react';
+import { focusIsFree, handOffFocus } from './useModalFocus';
 
 export interface CommandPaletteItem {
   id: string;
@@ -9,6 +10,8 @@ export interface CommandPaletteItem {
   keywords?: string;
   disabled?: boolean;
   active?: boolean;
+  /** The command opens a window, which takes the keyboard focus over from the palette. */
+  opensWindow?: boolean;
   onSelect: () => void;
 }
 
@@ -38,6 +41,7 @@ export function CommandPaletteModal({ items, onClose }: CommandPaletteModalProps
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const nextWindow = useRef(false);
 
   const filtered = useMemo(() => filterCommandPaletteItems(items, query), [items, query]);
 
@@ -49,12 +53,15 @@ export function CommandPaletteModal({ items, onClose }: CommandPaletteModalProps
     const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     inputRef.current?.focus();
     return () => {
-      previouslyFocused?.focus?.();
+      if (nextWindow.current) handOffFocus(previouslyFocused);
+      // A command that moved the focus itself (a task field, the search field) keeps it.
+      else if (focusIsFree()) previouslyFocused?.focus?.();
     };
   }, []);
 
   const executeItem = (item: CommandPaletteItem | undefined) => {
     if (!item || item.disabled) return;
+    nextWindow.current = Boolean(item.opensWindow);
     onClose();
     item.onSelect();
   };

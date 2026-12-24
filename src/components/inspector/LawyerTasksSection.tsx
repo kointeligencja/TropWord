@@ -7,7 +7,7 @@
  * - Designed to fit cleanly in 272 px narrow split-screen without horizontal overflow.
  * - Never uses Word-comment terminology ("komentarz", "wątek", "uwaga", "polecenia"); icon is strictly ListTodo.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -68,8 +68,11 @@ export interface LawyerTasksSectionProps {
   onJumpToTask: (task: LawyerInstructionView) => void;
   onJumpToLinkedChange: (changeId: string) => void;
   onJumpToLinkedComment?: (commentId: string) => void;
-  /** Optional ref populated by LawyerTasksSection so App can confirm discarding a >80-char draft before retargeting. */
-  confirmDiscardDraftRef?: MutableRefObject<(() => boolean) | null>;
+  /** Unfinished task text per document: it outlives this section (tab change, closed panel, another document). */
+  drafts?: Map<string, string>;
+  docId?: string;
+  /** Puts the caret back in the document (it was there before the task was edited). */
+  onReturnToDocument?: () => void;
 }
 
 function statusPillProps(status: LawyerInstructionView['status']): { label: string; className: string } {
@@ -103,13 +106,20 @@ export function LawyerTasksSection({
   onJumpToTask,
   onJumpToLinkedChange,
   onJumpToLinkedComment,
-  confirmDiscardDraftRef,
+  drafts,
+  docId = '',
+  onReturnToDocument,
 }: LawyerTasksSectionProps) {
   const anchorLabel = useAnchorLabeler();
   const [expanded, setExpanded] = useState(true);
   const [showProposed, setShowProposed] = useState(false);
   const [showDone, setShowDone] = useState(false);
-  const [draft, setDraft] = useState('');
+  const [draft, setDraftState] = useState(() => drafts?.get(docId) ?? '');
+  const setDraft = (value: string) => {
+    setDraftState(value);
+    if (value) drafts?.set(docId, value);
+    else drafts?.delete(docId);
+  };
   const [draftLimitNotice, setDraftLimitNotice] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [dispatching, setDispatching] = useState(false);
@@ -119,39 +129,17 @@ export function LawyerTasksSection({
   const [busyId, setBusyId] = useState<string | null>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const editRef = useRef<HTMLTextAreaElement>(null);
-  const draftRef = useRef(draft);
-  draftRef.current = draft;
+  const editFromDocument = useRef(false);
 
-  useEffect(() => {
-    if (!confirmDiscardDraftRef) return;
-    confirmDiscardDraftRef.current = () => {
-      if (draftRef.current.trim().length <= 80) return true;
-      const discard = window.confirm('Odrzucić wpisaną treść zadania dla Asystenta?');
-      if (!discard) {
-        window.requestAnimationFrame(() => composerRef.current?.focus());
-      }
-      return discard;
-    };
-    return () => {
-      confirmDiscardDraftRef.current = null;
-    };
-  }, [confirmDiscardDraftRef]);
-
-  // Auto-expand, reset stale draft on target change, and focus textarea whenever the composer opens.
-  const prevTargetKeyRef = useRef<string | null>(null);
+  // Auto-expand and focus textarea whenever the composer opens.
+  // Text already typed stays when another passage is chosen: the task then concerns that passage.
   // Before the next key press (not in an animation frame): otherwise the first letter replaces the selected contract text.
   useLayoutEffect(() => {
-    const nextKey = composerTarget
-      ? `${composerTarget.stableIds.join(',')}|${composerTarget.quote}|${composerTarget.prefix ?? ''}|${composerTarget.suffix ?? ''}`
-      : null;
-    if (prevTargetKeyRef.current !== nextKey) {
-      prevTargetKeyRef.current = nextKey;
-      setDraft('');
-      setDraftLimitNotice(false);
-    }
     if (!composerTarget) return;
     setExpanded(true);
-    composerRef.current?.focus();
+    const field = composerRef.current;
+    field?.focus();
+    field?.setSelectionRange(field.value.length, field.value.length);
   }, [composerTarget]);
 
   // The list was collapsed: the field exists only now.
@@ -275,6 +263,9 @@ export function LawyerTasksSection({
   };
 
   const closeEdit = () => {
+    const card = editRef.current?.closest('[data-testid="task-card"]');
+    if (editFromDocument.current) onReturnToDocument?.();
+    else window.requestAnimationFrame(() => card?.querySelector<HTMLElement>('[data-testid="task-edit-btn"]')?.focus());
     setEditingId(null);
     setEditDraft('');
     setEditLimitNotice(false);
@@ -521,7 +512,11 @@ export function LawyerTasksSection({
               type="button"
               data-testid="task-edit-btn"
               disabled={isBusy}
-              onClick={() => {
+              onMouseDown={() => {
+                editFromDocument.current = Boolean(document.activeElement?.closest('.ProseMirror'));
+              }}
+              onClick={(e) => {
+                if (e.detail === 0) editFromDocument.current = false; // pressed with the keyboard
                 setEditingId(task.id);
                 setEditDraft(task.instruction);
                 setEditLimitNotice(false);

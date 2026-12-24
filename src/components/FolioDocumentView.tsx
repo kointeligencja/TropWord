@@ -87,8 +87,8 @@ export interface FolioDocumentViewHandle {
   highlightPassage(paraIdHex: string, quote: string, prefix?: string, suffix?: string): boolean;
   /** Zadania dla Asystenta: captures the current body/table selection or caret (null when outside body). */
   captureSelection(): CapturedBodySelection | null;
-  /** Returns keyboard focus to the Folio body editor (e.g. after closing the task composer with Esc). */
-  focusEditor(): void;
+  /** Returns keyboard focus to the Folio body editor (`collapse`: caret after the selected text, so typing never replaces it). */
+  focusEditor(options?: { collapse?: boolean }): void;
   /** Saves pending edits and waits for the hub (R3f item B); false: the window must not be left. */
   leave(): Promise<boolean>;
   /** R-WC3: exports the live in-window .docx bytes (including edits not yet accepted by the hub after an external disk change). */
@@ -126,6 +126,8 @@ interface Props {
   onNotice(message: string, kind?: 'info' | 'error'): void;
   /** R3h: the window's input choke point is listening (the app's connecting-screen counter can stop). */
   onInputGuard?(): void;
+  /** The document is on the page and takes input. */
+  onReady?(docId: string): void;
   /** Reports when Folio's comments sidebar opens/switches surface ('drawer' | 'column') or closes (null). */
   onCommentsSidebarSurfaceChange?(surface: 'drawer' | 'column' | null): void;
   /** Lifts live sync status up to the unified TopBar status slot. */
@@ -404,7 +406,7 @@ const FolioDocumentViewInner = forwardRef<FolioDocumentViewHandle, Props>(functi
     activeRevisionIds,
     onSelectRevisionFromPage,
     onNotice,
-    onInputGuard,
+    onInputGuard, onReady,
     onCommentsSidebarSurfaceChange,
     onSyncStatusChange,
     outerAlertMessage = null,
@@ -467,6 +469,9 @@ const FolioDocumentViewInner = forwardRef<FolioDocumentViewHandle, Props>(functi
   const [view, setView] = useState<SyncView>({ status: 'saved', conflict: null, revision: 0 });
   const onInputGuardRef = useRef(onInputGuard);
   onInputGuardRef.current = onInputGuard;
+  const onReadyRef = useRef(onReady);
+  const focusWhenReady = useRef(false);
+  onReadyRef.current = onReady;
   const onCommentsSurfaceRef = useRef(onCommentsSidebarSurfaceChange);
   onCommentsSurfaceRef.current = onCommentsSidebarSurfaceChange;
   const onSyncStatusChangeRef = useRef(onSyncStatusChange);
@@ -1033,15 +1038,20 @@ const FolioDocumentViewInner = forwardRef<FolioDocumentViewHandle, Props>(functi
       scrollToAnchor,
       highlightPassage,
       captureSelection: () => captureLiveSelection() ?? latestSelectionRef.current,
-      focusEditor: () => {
+      focusEditor: (options) => {
+        const body = options?.collapse ? bodyView() : null;
+        if (body && body.state.selection.from !== body.state.selection.to) {
+          body.dispatch(body.state.tr.setSelection(TextSelection.create(body.state.doc as never, body.state.selection.to)));
+        }
         const viewInstance = (editorRef.current?.getEditorRef()?.getView() as unknown as { focus?: () => void } | null | undefined)
           ?? (pmView.current as unknown as { focus?: () => void } | null);
         if (typeof viewInstance?.focus === 'function') {
           viewInstance.focus();
           return;
         }
-        const pmEl = wrapper.current?.querySelector<HTMLElement>('.ProseMirror');
-        pmEl?.focus();
+        // Right after opening, folio has not built its editing view yet: `onEditorViewReady` focuses it.
+        focusWhenReady.current = true;
+        editorRef.current?.ensureEditorView({ focus: false });
       },
       leave: () => syncRef.current.leave(),
       exportCurrentBytes: async () => {
@@ -1170,6 +1180,7 @@ const FolioDocumentViewInner = forwardRef<FolioDocumentViewHandle, Props>(functi
     sync.onHeldInput(() => replay());
     // Input accepted from here on; what was refused during the initial fetch is reported now.
     setEditable(true);
+    onReadyRef.current?.(docId);
     return () => {
       // R3o B1 / R3p B1: the window closes during a hold: what was held is kept for this document and reported.
       keepUnplaced(heldTexts(held.current.splice(0)), true);
@@ -1549,6 +1560,14 @@ const FolioDocumentViewInner = forwardRef<FolioDocumentViewHandle, Props>(functi
             autoOpenReviewSidebar={false}
             onEditorViewReady={(editorView) => {
               pmView.current = editorView as unknown as PmView | null;
+              if (editorView && focusWhenReady.current) {
+                focusWhenReady.current = false;
+                window.requestAnimationFrame(() => {
+                  const active = document.activeElement;
+                  if (active?.matches('input, textarea, select') || active?.closest('[role="dialog"]')) return;
+                  bodyView()?.focus();
+                });
+              }
               // R3e: a view that shows exactly the installed bytes (nothing unserialized) may become the baseline.
               if (editorView && !editorRef.current?.hasPendingChanges()) sync.viewCreated();
               if (editorView) window.requestAnimationFrame(() => applyAutoFitZoom());
