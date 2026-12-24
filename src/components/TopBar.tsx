@@ -13,6 +13,7 @@ import {
   PanelRightOpen,
   Plug,
   Save,
+  SunMoon,
 } from 'lucide-react';
 import type { WorkMode } from '../core/types';
 import type { SaveStatus } from './folio-sync';
@@ -208,7 +209,7 @@ function TopBarImpl({
     <header className="relative h-12 shrink-0 bg-bar border-b border-rule px-3 lg:px-4 flex flex-nowrap items-center justify-between gap-2 z-40">
       {/* Left zone: Brand / Document switcher · Unified quiet sync status · Compact Work Mode pill */}
       <div className="flex items-center gap-1.5 min-w-0 flex-1 justify-start">
-        <span className="inline-flex items-center shrink-0 select-none">
+        <span className="hidden md:inline-flex items-center shrink-0 select-none">
           <img
             src={logoDataUri}
             alt="TropWord"
@@ -230,7 +231,7 @@ function TopBarImpl({
         <button
           type="button"
           onClick={onOpenDocPicker}
-          className="inline-flex items-center gap-1.5 h-8 px-1.5 lg:px-2 rounded-ui text-label font-medium text-ink hover:bg-selected transition-colors min-w-[130px] max-w-[220px] lg:max-w-[240px] xl:max-w-[280px]"
+          className="inline-flex items-center gap-1.5 h-8 px-1.5 lg:px-2 rounded-ui text-label font-medium text-ink hover:bg-selected transition-colors min-w-[72px] sm:min-w-[96px] lg:min-w-[130px] max-w-[220px] lg:max-w-[240px] xl:max-w-[280px]"
           title={`Zmień lub wgraj plik .docx (otwarty: ${fileName})`}
         >
           <FileText className="w-3.5 h-3.5 text-muted shrink-0" aria-hidden="true" />
@@ -244,7 +245,9 @@ function TopBarImpl({
             data-testid="folio-save-status"
             aria-live="polite"
             title={syncTooltip}
-            className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-meta text-muted whitespace-nowrap shrink-0"
+            className={`hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-meta text-muted whitespace-nowrap ${
+              syncInfo.calmSaved ? 'shrink-0' : 'min-w-0'
+            }`}
           >
             <span
               className={`trop-dot ${!wsConnected && syncInfo.calmSaved ? 'bg-check-dot' : syncInfo.dotClass}`}
@@ -279,7 +282,7 @@ function TopBarImpl({
         ) : null}
 
         {/* Compact clickable Work Mode pill */}
-        <div ref={modeMenuRef} className="relative shrink-0">
+        <div ref={modeMenuRef} className="relative min-w-[56px] shrink sm:shrink-0">
           <button
             type="button"
             data-testid="work-mode-pill"
@@ -302,13 +305,13 @@ function TopBarImpl({
               setMoreMenuOpen(false);
               setModeMenuOpen((open) => !open);
             }}
-            className={`inline-flex items-center gap-1 h-7 px-2 rounded-full text-meta font-medium transition-colors whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed ${
+            className={`inline-flex items-center gap-1 h-7 max-w-full px-2 rounded-full text-meta font-medium transition-colors whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed ${
               !isRedlinePreview && mode === 'draft'
                 ? 'bg-check-soft text-check border border-check-strong hover:bg-check-strong/80'
                 : 'bg-selected/75 text-muted hover:text-heading hover:bg-selected border border-transparent'
             }`}
           >
-            <span>{mode === 'draft' ? 'Własny projekt' : 'Recenzja'}</span>
+            <span className="truncate">{mode === 'draft' ? 'Własny projekt' : 'Recenzja'}</span>
             <ChevronDown className="w-3 h-3 opacity-75 shrink-0" aria-hidden="true" />
           </button>
 
@@ -374,7 +377,7 @@ function TopBarImpl({
                 : 'Pokaż lub ukryj konspekt (⌘\\)'
             }
             onClick={onToggleOutline}
-            className="inline-flex items-center justify-center w-8 h-8 action-ghost transition-colors shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+            className="hidden min-[800px]:inline-flex items-center justify-center w-8 h-8 action-ghost transition-colors shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <ListTree className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -392,7 +395,7 @@ function TopBarImpl({
                 : 'Narzędzia formatowania (⌘⌥R)'
             }
             onClick={onToggleFormatting}
-            className="inline-flex items-center gap-1.5 h-8 px-2 text-label font-medium action-ghost transition-colors whitespace-nowrap shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+            className="hidden min-[800px]:inline-flex items-center gap-1.5 h-8 px-2 text-label font-medium action-ghost transition-colors whitespace-nowrap shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <span className="font-serif text-[13px] font-semibold leading-none" aria-hidden="true">
               Aa
@@ -407,7 +410,7 @@ function TopBarImpl({
             onClick={onOpenCompareModal}
             aria-label={isComparing ? 'Porównywanie…' : 'Porównaj wersje'}
             title="Porównaj dwie wersje dokumentu"
-            className="inline-flex items-center gap-1.5 h-8 px-2 text-label font-medium action-ghost transition-colors whitespace-nowrap shrink-0"
+            className="hidden min-[800px]:inline-flex items-center gap-1.5 h-8 px-2 text-label font-medium action-ghost transition-colors whitespace-nowrap shrink-0"
           >
             <GitCompareArrows className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span className="hidden lg:inline">{isComparing ? 'Porównywanie…' : 'Porównaj'}</span>
@@ -456,6 +459,76 @@ function TopBarImpl({
               aria-label="Więcej akcji dokumentu"
               className="absolute right-0 mt-1.5 w-64 bg-card border border-edge rounded-[12px] shadow-dialog p-1 z-40"
             >
+              {/* Narrow window: these buttons do not fit in the bar and move here. */}
+              <div className="min-[800px]:hidden">
+                {onToggleOutline && (
+                  <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    data-testid="menu-toggle-outline"
+                    aria-checked={!isRedlinePreview && outlineOpen}
+                    disabled={isRedlinePreview}
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      onToggleOutline();
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded-ui text-label text-ink hover:bg-surface flex items-center gap-2 transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
+                  >
+                    <ListTree className="w-3.5 h-3.5 text-muted shrink-0" aria-hidden="true" />
+                    <span className="truncate flex-1">Konspekt</span>
+                    {!isRedlinePreview && outlineOpen && <Check className="w-3.5 h-3.5 shrink-0 text-heading" aria-hidden="true" />}
+                  </button>
+                )}
+                {onToggleFormatting && (
+                  <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    data-testid="menu-toggle-formatting"
+                    aria-checked={!isRedlinePreview && formattingOpen}
+                    disabled={isRedlinePreview}
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      onToggleFormatting();
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded-ui text-label text-ink hover:bg-surface flex items-center gap-2 transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
+                  >
+                    <span className="w-3.5 text-center font-serif text-[12px] font-semibold leading-none text-muted shrink-0" aria-hidden="true">
+                      Aa
+                    </span>
+                    <span className="truncate flex-1">Formatuj</span>
+                    {!isRedlinePreview && formattingOpen && <Check className="w-3.5 h-3.5 shrink-0 text-heading" aria-hidden="true" />}
+                  </button>
+                )}
+                {onOpenCompareModal && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="menu-compare"
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      onOpenCompareModal();
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded-ui text-label text-ink hover:bg-surface flex items-center gap-2 transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
+                  >
+                    <GitCompareArrows className="w-3.5 h-3.5 text-muted shrink-0" aria-hidden="true" />
+                    <span className="truncate">{isComparing ? 'Porównywanie…' : 'Porównaj wersje'}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="menu-toggle-theme"
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    handleThemeToggle();
+                  }}
+                  className="sm:hidden w-full text-left px-2.5 py-1.5 rounded-ui text-label text-ink hover:bg-surface flex items-center gap-2 transition-colors"
+                >
+                  <SunMoon className="w-3.5 h-3.5 text-muted shrink-0" aria-hidden="true" />
+                  <span className="truncate">{themeLabel}</span>
+                </button>
+                <div className="my-1 border-t border-rule" role="separator" />
+              </div>
               <button
                 type="button"
                 role="menuitem"
@@ -564,7 +637,7 @@ function TopBarImpl({
           onClick={handleThemeToggle}
           aria-label={themeLabel}
           title={themeLabel}
-          className="inline-flex items-center justify-center w-8 h-8 action-ghost transition-colors shrink-0"
+          className="hidden sm:inline-flex items-center justify-center w-8 h-8 action-ghost transition-colors shrink-0"
         >
           <svg
             viewBox="0 0 24 24"

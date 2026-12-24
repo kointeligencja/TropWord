@@ -7,7 +7,7 @@
  * - Designed to fit cleanly in 272 px narrow split-screen without horizontal overflow.
  * - Never uses Word-comment terminology ("komentarz", "wątek", "uwaga", "polecenia"); icon is strictly ListTodo.
  */
-import { useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -139,7 +139,8 @@ export function LawyerTasksSection({
 
   // Auto-expand, reset stale draft on target change, and focus textarea whenever the composer opens.
   const prevTargetKeyRef = useRef<string | null>(null);
-  useEffect(() => {
+  // Before the next key press (not in an animation frame): otherwise the first letter replaces the selected contract text.
+  useLayoutEffect(() => {
     const nextKey = composerTarget
       ? `${composerTarget.stableIds.join(',')}|${composerTarget.quote}|${composerTarget.prefix ?? ''}|${composerTarget.suffix ?? ''}`
       : null;
@@ -150,11 +151,13 @@ export function LawyerTasksSection({
     }
     if (!composerTarget) return;
     setExpanded(true);
-    const frame = window.requestAnimationFrame(() => {
-      composerRef.current?.focus();
-    });
-    return () => window.cancelAnimationFrame(frame);
+    composerRef.current?.focus();
   }, [composerTarget]);
+
+  // The list was collapsed: the field exists only now.
+  useLayoutEffect(() => {
+    if (expanded) composerRef.current?.focus();
+  }, [expanded]);
 
   useEffect(() => {
     if (!editingId) return;

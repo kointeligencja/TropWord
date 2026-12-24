@@ -428,6 +428,8 @@ const FolioDocumentViewInner = forwardRef<FolioDocumentViewHandle, Props>(functi
   const lastHasSelectionRef = useRef(false);
   const selectionPublishTimerRef = useRef<number | null>(null);
   const pillTimerRef = useRef<number | null>(null);
+  /** The selected text still offers the task button; it hides while scrolling and then returns next to the text. */
+  const pillOfferedRef = useRef(false);
   const pillRafRef = useRef<number | null>(null);
   const passageHighlightTimerRef = useRef<number | null>(null);
   const shareSelectionRef = useRef(shareSelectionWithAssistant);
@@ -479,6 +481,7 @@ const FolioDocumentViewInner = forwardRef<FolioDocumentViewHandle, Props>(functi
   const taskMarkerCss = useMemo(() => buildTaskMarkerCss(lawyerInstructions), [lawyerInstructions]);
 
   const hideSelectionPill = useCallback(() => {
+    pillOfferedRef.current = false;
     if (pillTimerRef.current !== null) {
       window.clearTimeout(pillTimerRef.current);
       pillTimerRef.current = null;
@@ -521,6 +524,7 @@ const FolioDocumentViewInner = forwardRef<FolioDocumentViewHandle, Props>(functi
 
   const scheduleSelectionPill = useCallback(() => {
     hideSelectionPill();
+    pillOfferedRef.current = true;
     pillTimerRef.current = window.setTimeout(() => {
       pillTimerRef.current = null;
       let attempts = 0;
@@ -777,7 +781,7 @@ const FolioDocumentViewInner = forwardRef<FolioDocumentViewHandle, Props>(functi
     const available = width - outlineWidth - commentsWidth;
     if (available >= 836) return 1;
     const raw = (available - 36) / 794;
-    return Math.max(0.6, Math.min(1, Math.floor(raw * 20) / 20));
+    return Math.max(0.4, Math.min(1, Math.floor(raw * 20) / 20));
   }, [outlineOpen, commentsSidebarOpen]);
 
   const applyAutoFitZoom = useCallback(() => {
@@ -1551,7 +1555,7 @@ const FolioDocumentViewInner = forwardRef<FolioDocumentViewHandle, Props>(functi
             }}
             onScrollTopChange={(top) => {
               scrollTop.current = top;
-              hideSelectionPill();
+              if (pillOfferedRef.current) scheduleSelectionPill();
             }}
             onSelectionTextChange={handleSelectionTextChange}
             customContextMenuItems={TASK_CONTEXT_MENU_ITEMS}
