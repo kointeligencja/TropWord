@@ -76,7 +76,7 @@ export function formatCompareRefusalReason(refusal: Extract<CompareWorkspaceResu
       t('Wybierz „przyjmij je” lub „odrzuć je” dla otwartych zmian i porównaj ponownie, albo upewnij się, że porównujesz dwie wersje tej samej umowy.')
     );
   }
-  return refusal.reason.replace(/\bword\/[a-z0-9_.-]+\.xml\b/gi, (part) => humanizeOoxmlPart(part));
+  return tm(refusal.reason).replace(/\bword\/[a-z0-9_.-]+\.xml\b/gi, (part) => humanizeOoxmlPart(part));
 }
 
 const OPEN_CHANGE_CHOICES: Array<{ value: OpenChangesChoice; label: string }> = [
@@ -358,13 +358,13 @@ export function CompareVersionsModal({
 
                 <div className="text-confirm space-y-1">
                   {result.report.summary.map((sentence) => (
-                    <p key={sentence}>{sentence}</p>
+                    <p key={sentence}>{tm(sentence)}</p>
                   ))}
                 </div>
 
                 <div className="pt-1 flex flex-wrap items-center gap-2">
                   {result.report.previewUnavailable && (
-                    <p role="status" data-testid="redline-preview-unavailable" className="w-full text-label text-check">{result.report.previewUnavailable}</p>
+                    <p role="status" data-testid="redline-preview-unavailable" className="w-full text-label text-check">{tm(result.report.previewUnavailable)}</p>
                   )}
                   {onOpenRedlinePreview && !result.report.previewUnavailable && (
                     <button

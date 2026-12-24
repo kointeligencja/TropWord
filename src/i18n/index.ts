@@ -144,11 +144,24 @@ function translateCounts(text: string): string | null {
   return parts.every((part) => part !== null) ? parts.join(' and ') : null;
 }
 
+/** "3 zmiany autora: Jan Kowalski; 1 zmianę (bez zapisanego autora)": changes per author. The names stay as they are. */
+function translateChangesByAuthor(text: string): string | null {
+  const parts = text.split('; ').map((part) => {
+    const match = /^(\d+ (?:otwart\p{L}+ )?zmian\p{L}*) (?:autora: (.+)|\((bez zapisanego autora)\))$/su.exec(part);
+    const count = match && translateCounts(match[1]!);
+    if (!count) return null;
+    return match![3] ? `${count} (${EN_HUB[match![3]!] ?? match![3]})` : fill(EN_HUB['{0} autora: {1}'] ?? '', [count, match![2]]);
+  });
+  return parts.every((part) => part !== null) ? parts.join('; ') : null;
+}
+
 function translateHubText(text: string, depth: number): string {
   const exact = EN_HUB[text] ?? EN[text];
   if (exact !== undefined) return exact;
   const counts = translateCounts(text);
   if (counts) return counts;
+  const byAuthor = translateChangesByAuthor(text);
+  if (byAuthor) return byAuthor;
   if (depth > 4 || !/\p{L}{2}/u.test(text)) return text;
   for (const { regex, english, quoted } of patterns()) {
     const match = regex.exec(text);
@@ -161,6 +174,7 @@ function translateHubText(text: string, depth: number): string {
   // An untranslated value (usually a list of names): only the quotation marks and the total around them.
   return text
     .replace(/„([^”]*)”/g, '“$1”')
+    .replace(/(^|, )bez zapisanego autora(?=, |$)/g, (_, before: string) => `${before}${EN_HUB['bez zapisanego autora']}`)
     .replace(/ \(łącznie (\d+)\)/g, (_, total: string) => fill(EN_HUB[' (łącznie {0})'] ?? '', [total]));
 }
 
