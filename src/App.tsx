@@ -770,6 +770,13 @@ export default function App() {
     readyDoc.current = docId;
     placeCaret();
   });
+  // The windows people type into are loaded in advance: the first one opens before the next key press.
+  useEffect(() => {
+    if (!windowReady) return;
+    void Promise.all([
+      import('./components/CommandPaletteModal'), import('./components/NewDocumentModal'),
+    ]).catch(() => undefined);
+  }, [windowReady]);
   useEffect(() => {
     if (!showDocPicker && !showNewDocModal) placeCaret();
   }, [showDocPicker, showNewDocModal, placeCaret]);
@@ -1367,9 +1374,11 @@ export default function App() {
 
   const handleInputGuard = useCallback(() => setInputGuarded(true), []);
   const handleOpenExportModal = openExportModal;
+  // The window opens at once with the known files (a name typed right after the click goes to its search field); the
+  // fresh list follows.
   const handleOpenDocPicker = useStableHandler(async () => {
-    await refreshWorkspaceList();
     setShowDocPicker(true);
+    await refreshWorkspaceList();
   });
   const handleToggleOutline = useCallback(() => setOutlineOpen((v) => !v), []);
   const handleToggleFormatting = useCallback(() => setFormattingOpen((v) => !v), []);
@@ -1897,7 +1906,8 @@ export default function App() {
         description: 'Utwórz czysty plik .docx z szablonu (Umowa B2B, Pismo/Wezwanie, Pusty) w trybie Własny projekt',
         keywords: 'nowy dokument utwórz szablon umowa pismo wezwanie legal design',
         onSelect: () => {
-          void refreshWorkspaceList().then(() => setShowNewDocModal(true));
+          setShowNewDocModal(true);
+          void refreshWorkspaceList();
         },
       },
       {
@@ -1907,7 +1917,7 @@ export default function App() {
         description: 'Otwórz inny plik .docx, podgląd .redline.docx albo przywróć oryginał',
         keywords: 'plik otwórz dokument wgraj oryginał',
         onSelect: () => {
-          void refreshWorkspaceList().then(() => setShowDocPicker(true));
+          void handleOpenDocPicker();
         },
       },
       {

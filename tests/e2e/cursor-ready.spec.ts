@@ -92,10 +92,21 @@ test('a document with changes to review opens ready for J/K/A/R, not for typing'
   try {
     fs.copyFileSync(path.resolve('tests/fixtures/edytor/recenzja-lo.docx'), path.join(hub.workspace, 'recenzja-lo.docx'));
     await open(page, hub, 'umowa-lo.docx', 'UMOWA');
-    await page.locator('header button').filter({ hasText: '.docx' }).first().click();
+    // The list of files answers late: a name typed right after the click still goes to the search field.
+    await page.reload();
+    await expect(contract(page)).toContainText('UMOWA');
+    await page.route('**/api/workspace/files*', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.continue();
+    });
+    const fileButton = page.locator('header button').filter({ hasText: '.docx' }).first();
+    await fileButton.click();
     await page.keyboard.type('recenzja');
+    expect(await page.getByTestId('doc-picker-search').inputValue()).toBe('recenzja');
     await page.keyboard.press('Enter');
-    await expect(contract(page)).toContainText('Termin płatności');
+    await expect(fileButton).toContainText('recenzja-lo.docx');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByTestId('folio-view')).toHaveAttribute('data-save-status', 'saved');
     await page.waitForTimeout(500);
     expect(await cursorInContract(page)).toBe(false);
     const before = await contract(page).innerText();
