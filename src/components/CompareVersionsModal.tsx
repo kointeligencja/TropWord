@@ -1,3 +1,5 @@
+import { useRef } from 'react';
+import { useModalFocus } from './useModalFocus';
 import { AlertTriangle, CheckCircle2, Download, Eye, GitCompareArrows, Loader2, X } from 'lucide-react';
 import type {
   CompareWorkspaceResult,
@@ -106,6 +108,8 @@ export function CompareVersionsModal({
   onOpenRedlinePreview,
   onClose,
 }: CompareVersionsModalProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useModalFocus(dialogRef);
   const rightFileName = diskCompare?.diskLabel ?? (files.find((f) => f.relativePath === right)?.fileName ?? right);
   const leftFileName = diskCompare?.sessionLabel ?? (files.find((f) => f.relativePath === left)?.fileName ?? left);
   const expectedOutputName =
@@ -140,6 +144,7 @@ export function CompareVersionsModal({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="compare-modal-title"

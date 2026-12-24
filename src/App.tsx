@@ -129,6 +129,7 @@ import { useStableHandler } from './components/useStableHandler';
 import { polishCount } from './core/polish';
 import { formatSelectionReference, formatTasksForAssistant } from './core/lawyer-tasks';
 import type { CapturedBodySelection } from './components/selection-capture';
+import { focusIsFree } from './components/useModalFocus';
 import type { LawyerTasksSectionProps, TaskComposerTarget } from './components/inspector/LawyerTasksSection';
 import { isDarkThemeActive, toggleThemePreference } from './theme';
 import { NoticeHost } from './components/NoticeHost';
@@ -212,8 +213,12 @@ export default function App() {
   const [t3ThreadBound, setT3ThreadBound] = useState(false);
   const [claudeHookConnected, setClaudeHookConnected] = useState(false);
   const [hasCurrentSelection, setHasCurrentSelection] = useState(false);
-  const [composerTarget, setComposerTarget] = useState<TaskComposerTarget | null>(null);
-  const confirmDiscardComposerDraftRef = useRef<(() => boolean) | null>(null);
+  /** Passage of the unfinished task, per document: another document on screen does not discard it. */
+  const [composerTargets, setComposerTargets] = useState<Readonly<Record<string, TaskComposerTarget>>>({});
+  const composerDrafts = useRef(new Map<string, string>()).current;
+  const composerTarget = (model && composerTargets[model.docId]) || null;
+  const setComposerTarget = (docId: string, target: TaskComposerTarget | null) =>
+    setComposerTargets(({ [docId]: _previous, ...others }) => (target ? { ...others, [docId]: target } : others));
   const deletedTaskUndoStackRef = useRef<Array<{ docId: string; taskId: string; seq: number }>>([]);
   const deleteUndoNoticeIdRef = useRef<number | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -746,6 +751,34 @@ export default function App() {
     apply(out);
   };
 
+  /**
+   * The lawyer opened or created a document: they can type at once. With changes to review the keyboard stays with the
+   * review (J/K/A/R), which works only outside the text. Never while another field or window has the focus.
+   */
+  const caretForDoc = useRef<string | null>(null);
+  const readyDoc = useRef<string | null>(null);
+  const placeCaret = useStableHandler(() => {
+    if (!model || caretForDoc.current !== model.docId || readyDoc.current !== model.docId) return;
+    // The window the document was chosen in is still closing: the effect below calls again.
+    if (document.querySelector('[aria-modal="true"]')) return;
+    caretForDoc.current = null;
+    if ((snapshot?.trackedChanges.length ?? 0) > 0) return;
+    if (document.activeElement?.matches('input, textarea, select, [contenteditable="true"]')) return;
+    folioRef.current?.focusEditor();
+  });
+  const handleDocumentReady = useStableHandler((docId: string) => {
+    readyDoc.current = docId;
+    placeCaret();
+  });
+  useEffect(() => {
+    if (!showDocPicker && !showNewDocModal) placeCaret();
+  }, [showDocPicker, showNewDocModal, placeCaret]);
+  const wantCaret = (docId: string) => {
+    caretForDoc.current = docId;
+    // The same document again: its window is not loaded anew, so it does not report readiness.
+    if (docId === model?.docId && !redlinePreview) window.setTimeout(placeCaret, 0);
+  };
+
   // QA R4 round 3 + Hydrogen QA P1-1: the agent opened another document over MCP: the window follows it (saving the
   // lawyer's edits first, exactly like choosing a document in the list). Track in-flight target so rapid A→B→A
   // ping-pong does not drop the return to A while A→B is still flushing.
@@ -836,7 +869,6 @@ export default function App() {
   useEffect(() => {
     shownDocId.current = currentDocId;
     setHubSessionLost((lost) => (lost && lost.docId !== currentDocId ? null : lost));
-    setComposerTarget(null);
     setHasCurrentSelection(false);
     deletedTaskUndoStackRef.current = [];
     deleteUndoNoticeIdRef.current = null;
@@ -1401,6 +1433,13 @@ export default function App() {
     return selection.kind === 'range' ? 'Zaznaczony fragment' : 'Bieżący akapit';
   };
 
+  /** After a task the caret goes back to its place in the document, unless the lawyer is already somewhere else. */
+  const returnToDocument = useCallback(() => {
+    window.requestAnimationFrame(() => {
+      if (focusIsFree()) folioRef.current?.focusEditor({ collapse: true });
+    });
+  }, []);
+
   const handleRequestAssignTask = useStableHandler((selection: CapturedBodySelection) => {
     if (redlinePreview || !model) return;
     const nextTarget: TaskComposerTarget = {
@@ -1416,12 +1455,12 @@ export default function App() {
       composerTarget.quote === nextTarget.quote &&
       (composerTarget.prefix ?? '') === (nextTarget.prefix ?? '') &&
       (composerTarget.suffix ?? '') === (nextTarget.suffix ?? '');
-    if (composerTarget && !sameTarget && confirmDiscardComposerDraftRef.current && !confirmDiscardComposerDraftRef.current()) {
-      return;
+    if (composerTarget && !sameTarget && composerDrafts.get(model.docId)?.trim()) {
+      notify('Zachowano wpisany tekst — zadanie dotyczy teraz nowego zaznaczenia.');
     }
     setSidebarOpen(true);
     setInspectorTab('changes');
-    setComposerTarget(nextTarget);
+    setComposerTarget(model.docId, nextTarget);
   });
 
   const handleCopySelectionReference = useStableHandler((selection: CapturedBodySelection) => {
@@ -1460,7 +1499,9 @@ export default function App() {
           },
         });
         applyInstructionsList(model.docId, out.lawyerInstructions, out.logs);
-        setComposerTarget(null);
+        composerDrafts.delete(model.docId);
+        setComposerTarget(model.docId, null);
+        returnToDocument();
         if ((options?.sendNow || autoSendTasks) && assistantListenerCount > 0) {
           try {
             const sent = await hubClient.dispatchLawyerInstructions(
@@ -1698,7 +1739,7 @@ export default function App() {
   });
 
   const handleCancelComposer = useStableHandler(() => {
-    setComposerTarget(null);
+    if (model) setComposerTarget(model.docId, null);
     window.requestAnimationFrame(() => {
       folioRef.current?.focusEditor();
     });
@@ -1726,7 +1767,9 @@ export default function App() {
       onJumpToTask: handleJumpToTask,
       onJumpToLinkedChange: handleJumpToLinkedChange,
       onJumpToLinkedComment: handleJumpToLinkedComment,
-      confirmDiscardDraftRef: confirmDiscardComposerDraftRef,
+      drafts: composerDrafts,
+      docId: model?.docId,
+      onReturnToDocument: returnToDocument,
     }),
     [
       snapshot?.lawyerInstructions,
@@ -1849,6 +1892,7 @@ export default function App() {
     const items: CommandPaletteItem[] = [
       {
         id: 'new-doc',
+        opensWindow: true,
         label: 'Nowy dokument (Legal Design)',
         description: 'Utwórz czysty plik .docx z szablonu (Umowa B2B, Pismo/Wezwanie, Pusty) w trybie Własny projekt',
         keywords: 'nowy dokument utwórz szablon umowa pismo wezwanie legal design',
@@ -1858,6 +1902,7 @@ export default function App() {
       },
       {
         id: 'switch-doc',
+        opensWindow: true,
         label: 'Zmień lub wgraj dokument',
         description: 'Otwórz inny plik .docx, podgląd .redline.docx albo przywróć oryginał',
         keywords: 'plik otwórz dokument wgraj oryginał',
@@ -1915,6 +1960,7 @@ export default function App() {
       },
       {
         id: 'compare-versions',
+        opensWindow: true,
         label: 'Porównaj wersje dokumentów',
         description: 'Utwórz redline między dwiema wersjami umowy',
         keywords: 'porównaj wersje redline diff',
@@ -1936,6 +1982,7 @@ export default function App() {
       },
       {
         id: 'export-client',
+        opensWindow: true,
         label: 'Eksportuj dla klienta',
         description: 'Wygeneruj .klient.docx, .final.docx lub .final.pdf',
         keywords: 'eksportuj klient final pdf docx',
@@ -1944,6 +1991,7 @@ export default function App() {
       },
       {
         id: 'mcp-connect',
+        opensWindow: true,
         label: 'Połączenie z asystentem AI (MCP)',
         description: 'Konfiguracja klienta MCP i dziennik sesji',
         keywords: 'połączenie asystent mcp konfiguracja dziennik',
@@ -1990,6 +2038,7 @@ export default function App() {
       },
       {
         id: 'shortcuts-help',
+        opensWindow: true,
         label: 'Skróty klawiaturowe',
         description: 'Lista skrótów nawigacji i decyzji (J, K, A, R, /, ⌘K)',
         shortcut: '?',
@@ -2054,6 +2103,7 @@ export default function App() {
             setActiveChangeId(null);
             void refreshWorkspaceList();
             notify(`Wgrano i otwarto plik: ${uploaded.model.fileName}`);
+            wantCaret(uploaded.model.docId);
           })}
           onOpenFile={(relPath) => switchDocument(() => hubClient.openDocument(relPath, 'review'), (opened) => {
             redlineSeq.current += 1;
@@ -2065,6 +2115,7 @@ export default function App() {
             setLogs(opened.logs ?? []);
             setActiveChangeId(null);
             notify(`Otwarto dokument: ${opened.model.fileName}`);
+            wantCaret(opened.model.docId);
           })}
           onRefresh={async () => {
             const ws = await hubClient.listWorkspaceFiles();
@@ -2082,6 +2133,7 @@ export default function App() {
                 setLogs(opened.logs ?? []);
                 setActiveChangeId(null);
                 notify(`Otwarto dokument: ${opened.model.fileName}`);
+                wantCaret(opened.model.docId);
               });
             }
           }}
@@ -2104,6 +2156,7 @@ export default function App() {
                 setFormattingOpen(true);
                 void refreshWorkspaceList();
                 notify(`Utworzono i otwarto w trybie Własny projekt: ${created.model.fileName}`);
+                wantCaret(created.model.docId);
               })}
             />
           )}
@@ -2355,6 +2408,7 @@ export default function App() {
                 onSelectRevisionFromPage={handleSelectRevisionFromPage}
                 onNotice={notify}
                 onInputGuard={handleInputGuard}
+                onReady={handleDocumentReady}
                 onCommentsSidebarSurfaceChange={handleCommentsSidebarSurfaceChange}
                 onSyncStatusChange={setFolioSync}
                 onConflictChange={setFolioConflictReason}
@@ -2572,6 +2626,7 @@ export default function App() {
             setLogs(opened.logs ?? []);
             setActiveChangeId(null);
             notify(`Otwarto dokument: ${opened.model.fileName}`);
+            wantCaret(opened.model.docId);
           })}
           onUploadFile={(file) => switchDocument(() => hubClient.uploadDocx(file), (uploaded) => {
             redlineSeq.current += 1;
@@ -2583,6 +2638,7 @@ export default function App() {
             setActiveChangeId(null);
             void refreshWorkspaceList();
             notify(`Wgrano i otwarto plik: ${uploaded.model.fileName}`);
+            wantCaret(uploaded.model.docId);
           })}
           onResetCurrent={() => switchDocument(() => hubClient.resetToOriginal(model.docId), (reset) => {
             redlineSeq.current += 1;
@@ -2612,6 +2668,7 @@ export default function App() {
             setFormattingOpen(true);
             void refreshWorkspaceList();
             notify(`Utworzono i otwarto w trybie Własny projekt: ${created.model.fileName}`);
+            wantCaret(created.model.docId);
           })}
         />
       )}

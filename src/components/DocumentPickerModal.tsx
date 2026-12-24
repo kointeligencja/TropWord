@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react';
-import { Eye, FilePlus2, FileText, GitCompareArrows, RotateCcw, Upload, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Eye, FilePlus2, FileText, GitCompareArrows, RotateCcw, Search, Upload, X } from 'lucide-react';
+import { useModalFocus } from './useModalFocus';
 import type { RedlineFileSummary, WorkspaceFileSummary } from '../core/types';
 
 interface DocumentPickerModalProps {
@@ -14,6 +15,15 @@ interface DocumentPickerModalProps {
   onUploadFile: (file: File) => Promise<void>;
   onNewDocument?: () => void;
   onResetCurrent: () => Promise<void>;
+}
+
+/** Letter case and Polish letters do not matter: "zolta umowa" finds "Żółta_umowa.docx". */
+const searchable = (value: string) =>
+  value.toLocaleLowerCase('pl').replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+export function filterFilesByName<T extends { fileName: string }>(files: readonly T[], query: string): T[] {
+  const words = searchable(query).split(/\s+/).filter(Boolean);
+  return files.filter((file) => words.every((word) => searchable(file.fileName).includes(word)));
 }
 
 export function DocumentPickerModal({
@@ -32,6 +42,54 @@ export function DocumentPickerModal({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  useModalFocus(dialogRef, searchRef);
+  const [query, setQuery] = useState('');
+  /** Row chosen with the arrow keys; null: none yet (Enter then opens the first match, but only of a typed name). */
+  const [picked, setPicked] = useState<number | null>(null);
+  const shownFiles = filterFilesByName(files, query);
+  const shownRedlines = onOpenRedlinePreview ? filterFilesByName(redlineFiles, query) : [];
+  const rowCount = shownFiles.length + shownRedlines.length;
+  const marked = picked ?? (query.trim() && rowCount > 0 ? 0 : null);
+
+  useEffect(() => {
+    dialogRef.current?.querySelector('[data-marked="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [marked]);
+
+  const openFile = async (relativePath: string) => {
+    setError(null);
+    setBusy(true);
+    try {
+      await onOpenFile(relativePath);
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Błąd otwierania pliku.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openRedline = async (relativePath: string) => {
+    setError(null);
+    setBusy(true);
+    try {
+      await onOpenRedlinePreview?.(relativePath);
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Błąd otwierania podglądu porównania.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openRow = (index: number) => {
+    if (busy) return;
+    const file = shownFiles[index];
+    const redline = shownRedlines[index - shownFiles.length];
+    if (file) void openFile(file.relativePath);
+    else if (redline) void openRedline(redline.relativePath);
+  };
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -50,6 +108,7 @@ export function DocumentPickerModal({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="doc-picker-title"
@@ -76,26 +135,54 @@ export function DocumentPickerModal({
         </div>
 
         <div className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
-          <div className="divide-y divide-rule border border-rule rounded-ui overflow-hidden" data-testid="doc-picker-original-list">
-            {files.map((f) => {
+          <div className="relative">
+            <Search
+              className="w-3.5 h-3.5 text-muted pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
+              aria-hidden="true"
+            />
+            <input
+              ref={searchRef}
+              type="text"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setPicked(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing) return;
+                if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && rowCount > 0) {
+                  e.preventDefault();
+                  const step = e.key === 'ArrowDown' ? 1 : -1;
+                  setPicked(marked === null ? (step === 1 ? 0 : rowCount - 1) : (marked + step + rowCount) % rowCount);
+                } else if (e.key === 'Enter') {
+                  e.preventDefault();
+                  if (marked !== null) openRow(marked);
+                }
+              }}
+              placeholder="Wpisz część nazwy i naciśnij Enter…"
+              aria-label="Szukaj dokumentu po nazwie"
+              data-testid="doc-picker-search"
+              className="field w-full pl-9 pr-3 py-2 text-ui"
+            />
+          </div>
+
+          {rowCount === 0 && query.trim() && (
+            <p role="status" className="px-1 text-label text-muted">
+              Brak dokumentu pasującego do „{query.trim()}”.
+            </p>
+          )}
+
+          <div hidden={shownFiles.length === 0} className="divide-y divide-rule border border-rule rounded-ui overflow-hidden" data-testid="doc-picker-original-list">
+            {shownFiles.map((f, index) => {
               const isActive = !activeRedlineFileName && f.fileName === currentFileName;
               return (
                 <button
                   key={f.fileName}
                   type="button"
                   disabled={busy}
-                  onClick={async () => {
-                    setBusy(true);
-                    try {
-                      await onOpenFile(f.relativePath);
-                      onClose();
-                    } catch (err) {
-                      setError(err instanceof Error ? err.message : 'Błąd otwierania pliku.');
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
-                  className={`w-full px-4 py-3 text-left flex items-center justify-between gap-3 transition-colors focus-visible:-outline-offset-2 ${
+                  data-marked={marked === index}
+                  onClick={() => void openFile(f.relativePath)}
+                  className={`w-full px-4 py-3 text-left flex items-center justify-between gap-3 transition-colors focus-visible:-outline-offset-2 data-[marked=true]:shadow-[inset_3px_0_0_var(--focus)] data-[marked=true]:bg-selected ${
                     isActive ? 'bg-selected enabled:hover:bg-selected-hover' : 'bg-paper enabled:hover:bg-surface'
                   }`}
                 >
@@ -119,14 +206,14 @@ export function DocumentPickerModal({
             })}
           </div>
 
-          {onOpenRedlinePreview && redlineFiles.length > 0 && (
+          {shownRedlines.length > 0 && (
             <div className="space-y-2" data-testid="doc-picker-redline-section">
               <div className="flex items-center gap-1.5 text-label font-medium text-heading">
                 <Eye className="w-3.5 h-3.5 text-muted shrink-0" aria-hidden="true" />
                 <span>Porównania (.redline.docx) — podgląd tylko do odczytu</span>
               </div>
               <div className="divide-y divide-rule border border-rule rounded-ui overflow-hidden">
-                {redlineFiles.map((f) => {
+                {shownRedlines.map((f, index) => {
                   const isActivePreview = activeRedlineFileName === f.fileName;
                   return (
                     <button
@@ -135,19 +222,9 @@ export function DocumentPickerModal({
                       disabled={busy}
                       data-testid="doc-picker-redline-item"
                       data-redline-file={f.fileName}
-                      onClick={async () => {
-                        setError(null);
-                        setBusy(true);
-                        try {
-                          await onOpenRedlinePreview(f.relativePath);
-                          onClose();
-                        } catch (err) {
-                          setError(err instanceof Error ? err.message : 'Błąd otwierania podglądu porównania.');
-                        } finally {
-                          setBusy(false);
-                        }
-                      }}
-                      className={`w-full px-4 py-2.5 text-left flex items-center justify-between gap-3 transition-colors focus-visible:-outline-offset-2 ${
+                      data-marked={marked === shownFiles.length + index}
+                      onClick={() => void openRedline(f.relativePath)}
+                      className={`w-full px-4 py-2.5 text-left flex items-center justify-between gap-3 transition-colors focus-visible:-outline-offset-2 data-[marked=true]:shadow-[inset_3px_0_0_var(--focus)] data-[marked=true]:bg-selected ${
                         isActivePreview ? 'bg-selected enabled:hover:bg-selected-hover' : 'bg-paper enabled:hover:bg-surface'
                       }`}
                     >
