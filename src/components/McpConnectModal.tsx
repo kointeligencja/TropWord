@@ -1,3 +1,4 @@
+import { useModalFocus } from './useModalFocus';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatLocalDateTime } from './format-local-date';
 import { humanAnchorLabel, useAnchorLabeler } from './para-label';
@@ -304,6 +305,8 @@ export function McpConnectModal({
   t3ThreadBound = false,
   onUnbindT3Thread,
 }: McpConnectModalProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useModalFocus(dialogRef);
   const anchorLabel = useAnchorLabeler();
   const [tab, setTab] = useState<'runner' | 'config'>(initialTab);
   // R4h B6: the newest entries first; the older ones are one click away, none is dropped.
@@ -371,6 +374,7 @@ export function McpConnectModal({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="mcp-modal-title"

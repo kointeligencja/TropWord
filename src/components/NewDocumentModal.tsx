@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FilePlus2, X } from 'lucide-react';
+import { useModalFocus } from './useModalFocus';
 import {
   DOCUMENT_FONT_PRESETS,
   DOCUMENT_TEMPLATES,
@@ -58,6 +59,14 @@ export function NewDocumentModal({
   onClose,
   onCreate,
 }: NewDocumentModalProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  useModalFocus(dialogRef, nameRef);
+  // The suggested name is selected without ".docx": typing replaces it, Enter creates the document.
+  useEffect(() => {
+    const input = nameRef.current;
+    input?.setSelectionRange(0, input.value.replace(/\.docx$/i, '').length);
+  }, []);
   const [template, setTemplate] = useState<DocumentTemplateId>('contract_light');
   const [fontPreset, setFontPreset] = useState<DocumentFontPreset>('calibri');
   const [fileName, setFileName] = useState<string>(() =>
@@ -100,6 +109,7 @@ export function NewDocumentModal({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="new-doc-title"
@@ -126,6 +136,7 @@ export function NewDocumentModal({
           <div className="space-y-1.5">
             <label htmlFor="new-doc-filename" className="block text-label font-medium text-heading">{t('Nazwa pliku (.docx)')}</label>
             <input
+              ref={nameRef}
               id="new-doc-filename"
               data-testid="new-doc-filename-input"
               type="text"

@@ -803,4 +803,8 @@ export const EN: Readonly<Record<string, string>> = {
   "Błąd eksportu dokumentu.": "Could not export the document.",
   "Nie udało się sprawdzić, czy eksport jest możliwy.": "Could not check whether export is possible.",
   "Nie udało się odłączyć wątku T3 Code.": "Could not disconnect the T3 Code thread.",
+  "Zachowano wpisany tekst — zadanie dotyczy teraz nowego zaznaczenia.": "Your text was kept. The task now applies to the new selection.",
+  "Wpisz część nazwy i naciśnij Enter…": "Type part of the name and press Enter…",
+  "Szukaj dokumentu po nazwie": "Search documents by name",
+  "Brak dokumentu pasującego do „{0}”.": "No document matches “{0}”.",
 };
