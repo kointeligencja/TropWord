@@ -6,7 +6,7 @@ import type { ServerRouteContext } from './route-context';
 export function logRefusedExchange(app: express.Express): void {
   app.use('/api/auth/exchange', (_req, res, next) => {
     res.on('finish', () => {
-      if (res.statusCode === 403) console.error('[TropWord Hub] Odrzucono logowanie okna: refused (Host/Origin).');
+      if (res.statusCode === 403) console.error('[TropWord Hub] Odrzucono logowanie okna: refused (HTTP 403).');
     });
     next();
   });

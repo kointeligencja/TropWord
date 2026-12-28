@@ -51,3 +51,18 @@ test('a window that cannot be opened never fails the tool call', async () => {
   });
   assert.deepEqual(await call('open_document', {}), { status: 'applied' });
 });
+
+test('parallel calls open one window; a failed attempt does not delay the next one', async () => {
+  const parallel = setup();
+  await Promise.all([parallel.call('propose_edit', {}), parallel.call('open_document', {})]);
+  assert.equal(parallel.state.opened.length, 1);
+  let attempts = 0;
+  const flaky = withDesktopWindow(async () => ({}), {
+    resolveHub: async () => hub, countWindows: async () => 0,
+    launchUrl: async () => { attempts += 1; if (attempts === 1) throw new Error('brak połączenia'); return 'http://x/'; },
+    open: () => {}, now: () => 0,
+  });
+  await flaky('open_document', {});
+  await flaky('open_document', {});
+  assert.equal(attempts, 2);
+});

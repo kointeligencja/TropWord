@@ -34,18 +34,24 @@ export function withDesktopWindow(call: HubToolCaller, {
   resolveHub, countWindows = countHubWindows, launchUrl = requestLaunchUrl, open = openInBrowser, now = Date.now,
 }: DesktopWindowDeps): HubToolCaller {
   let openedAt = -Infinity;
-  const show = async (tool: string) => {
-    if (!TOOLS_WITH_SOMETHING_TO_SEE.has(tool) || now() - openedAt < REOPEN_AFTER_MS) return;
+  // Parallel tool calls share one attempt; only a window that really was opened starts the pause.
+  let opening: Promise<void> | undefined;
+  const openIfNone = async () => {
     try {
       const hub = await resolveHub();
       if (await countWindows(hub) === 0) {
-        openedAt = now();
         open(await launchUrl(hub));
+        openedAt = now();
       }
     } catch (error) {
       // A window that did not open must never turn the tool call into a failure.
       console.error(`[TropWord] Nie otwarto okna edytora: ${error instanceof Error ? error.message : error}`);
     }
+  };
+  const show = async (tool: string) => {
+    if (!TOOLS_WITH_SOMETHING_TO_SEE.has(tool) || now() - openedAt < REOPEN_AFTER_MS) return;
+    opening ??= openIfNone().finally(() => { opening = undefined; });
+    await opening;
   };
   return async (tool, args) => {
     // open_document opens the window whatever the outcome: after „file not found” (a fresh install with an empty

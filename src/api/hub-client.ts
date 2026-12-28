@@ -166,7 +166,7 @@ class HubApiClient {
   async initSession(): Promise<BootstrapInfo> {
     // PRD §5: If opened with #token=... from CLI, exchange it for HttpOnly cookie and strip URL hash immediately
     const match = window.location.hash.match(/[#&]token=([^&]*)/i);
-    let failure: SignInFailure = 'no-token';
+    let failure: SignInFailure | 'server' = 'no-token';
     if (match) {
       const urlToken = match[1];
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -185,7 +185,10 @@ class HubApiClient {
           return data;
         }
         const body = (await res.json().catch(() => ({}))) as { reason?: string };
-        failure = res.status === 403 ? 'refused' : body.reason === 'used' || body.reason === 'expired' ? body.reason : 'unknown';
+        // Any other status is a fault of the program, not of the key: keep the general message.
+        if (res.status === 403) failure = 'refused';
+        else if (res.status === 401) failure = body.reason === 'used' || body.reason === 'expired' ? body.reason : 'unknown';
+        else failure = 'server';
       }
       console.warn(`[TropWord] Logowanie z adresu nieudane: ${failure}.`); // never the token itself
     }
@@ -194,7 +197,7 @@ class HubApiClient {
     const res = await fetch('/api/auth/bootstrap', { method: 'POST', credentials: 'same-origin' });
     if (!res.ok) {
       throw new Error(
-        res.status === 401 || failure !== 'no-token'
+        failure !== 'server' && (res.status === 401 || failure !== 'no-token')
           ? `${t(SIGN_IN_REASONS[failure])} ${t(SIGN_IN_NEXT_STEP)}`
           : t('Nie udało się nawiązać bezpiecznej sesji z lokalnym Hubem MCP.')
       );
