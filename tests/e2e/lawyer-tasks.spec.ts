@@ -30,9 +30,13 @@ async function dragSelectInBodyParagraph(page: Page, needle: string): Promise<vo
     .filter({ hasText: needle })
     .first();
   await expect(para).toBeVisible({ timeout: 15_000 });
-  await para.scrollIntoViewIfNeeded();
-  const box = await para.boundingBox();
-  expect(box).toBeTruthy();
+  // Resizing the window repaints the pages, which can detach the paragraph between two steps: take it again.
+  let box: Awaited<ReturnType<typeof para.boundingBox>> = null;
+  await expect(async () => {
+    await para.scrollIntoViewIfNeeded({ timeout: 2_000 });
+    box = await para.boundingBox();
+    expect(box).toBeTruthy();
+  }).toPass({ timeout: 15_000 });
   const y = box!.y + Math.min(box!.height / 2, 10);
   const startX = box!.x + 12;
   const endX = box!.x + Math.min(box!.width - 12, 180);
