@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FilePlus2, X } from 'lucide-react';
+import { useModalFocus } from './useModalFocus';
 import {
   DOCUMENT_FONT_PRESETS,
   DOCUMENT_TEMPLATES,
   type DocumentFontPreset,
   type DocumentTemplateId,
 } from '../core/document-templates';
+import { t, tm } from '../i18n';
 
 export interface NewDocumentModalProps {
   existingFileNames?: readonly string[];
@@ -23,20 +25,20 @@ export interface NewDocumentModalProps {
  */
 export function validateNewDocumentFileName(raw: string): string | null {
   const trimmed = raw.trim();
-  if (!trimmed) return 'Podaj nazwę nowego pliku .docx.';
+  if (!trimmed) return t('Podaj nazwę nowego pliku .docx.');
   if (/[\\/]/.test(trimmed)) {
-    return 'Nazwa nowego dokumentu nie może zawierać ścieżek ani znaków „/” lub „\\”. Wpisz samą nazwę pliku.';
+    return t('Nazwa nowego dokumentu nie może zawierać ścieżek ani znaków „/” lub „\\”. Wpisz samą nazwę pliku.');
   }
   if (/[\u202A-\u202E\u2066-\u2069]/.test(trimmed)) {
-    return 'Nazwa nowego dokumentu zawiera ukryty znak sterujący kierunkiem tekstu (bidi). Usuń go z nazwy pliku.';
+    return t('Nazwa nowego dokumentu zawiera ukryty znak sterujący kierunkiem tekstu (bidi). Usuń go z nazwy pliku.');
   }
   // eslint-disable-next-line no-control-regex
   if (/[<>:"|?*\x00-\x1f]/.test(trimmed)) {
-    return 'Nazwa nowego dokumentu zawiera niedozwolone znaki (< > : " | ? *). Użyj liter, cyfr, spacji, myślnika lub podkreślenia.';
+    return t('Nazwa nowego dokumentu zawiera niedozwolone znaki (< > : " | ? *). Użyj liter, cyfr, spacji, myślnika lub podkreślenia.');
   }
   const stem = trimmed.replace(/\.docx$/i, '').replace(/[. ]+$/g, '');
   if (!stem || /^\.+$/.test(stem)) {
-    return 'Podaj właściwą nazwę pliku przed rozszerzeniem .docx.';
+    return t('Podaj właściwą nazwę pliku przed rozszerzeniem .docx.');
   }
   return null;
 }
@@ -57,6 +59,14 @@ export function NewDocumentModal({
   onClose,
   onCreate,
 }: NewDocumentModalProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  useModalFocus(dialogRef, nameRef);
+  // The suggested name is selected without ".docx": typing replaces it, Enter creates the document.
+  useEffect(() => {
+    const input = nameRef.current;
+    input?.setSelectionRange(0, input.value.replace(/\.docx$/i, '').length);
+  }, []);
   const [template, setTemplate] = useState<DocumentTemplateId>('contract_light');
   const [fontPreset, setFontPreset] = useState<DocumentFontPreset>('calibri');
   const [fileName, setFileName] = useState<string>(() =>
@@ -91,7 +101,7 @@ export function NewDocumentModal({
       await onCreate({ fileName: trimmed, template, fontPreset });
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się utworzyć nowego dokumentu.');
+      setError(err instanceof Error ? err.message : t('Nie udało się utworzyć nowego dokumentu.'));
     } finally {
       setBusy(false);
     }
@@ -99,6 +109,7 @@ export function NewDocumentModal({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="new-doc-title"
@@ -108,17 +119,13 @@ export function NewDocumentModal({
       <div className="w-full max-w-xl bg-card border border-rule rounded-[12px] shadow-dialog overflow-hidden">
         <div className="px-6 py-4 border-b border-rule flex items-center justify-between gap-4">
           <div>
-            <h2 id="new-doc-title" className="text-dialog-title font-medium text-heading">
-              Nowy dokument (Legal Design v0)
-            </h2>
-            <p className="text-label text-muted mt-0.5">
-              Tworzy czysty plik .docx i otwiera go w trybie Własny projekt (0 ostrzeżeń PDF).
-            </p>
+            <h2 id="new-doc-title" className="text-dialog-title font-medium text-heading">{t('Nowy dokument (Legal Design v0)')}</h2>
+            <p className="text-label text-muted mt-0.5">{t('Tworzy czysty plik .docx i otwiera go w trybie Własny projekt (0 ostrzeżeń PDF).')}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Zamknij tworzenie dokumentu"
+            aria-label={t('Zamknij tworzenie dokumentu')}
             className="p-2 text-muted hover:text-ink hover:bg-selected rounded-ui transition-colors"
           >
             <X className="w-4 h-4" aria-hidden="true" />
@@ -127,10 +134,9 @@ export function NewDocumentModal({
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
           <div className="space-y-1.5">
-            <label htmlFor="new-doc-filename" className="block text-label font-medium text-heading">
-              Nazwa pliku (.docx)
-            </label>
+            <label htmlFor="new-doc-filename" className="block text-label font-medium text-heading">{t('Nazwa pliku (.docx)')}</label>
             <input
+              ref={nameRef}
               id="new-doc-filename"
               data-testid="new-doc-filename-input"
               type="text"
@@ -141,14 +147,14 @@ export function NewDocumentModal({
                 setError(null);
                 setFileName(e.target.value);
               }}
-              placeholder="Nowa_umowa_B2B.docx"
+              placeholder={t('Nowa_umowa_B2B.docx')}
               className="w-full px-3 py-2 text-ui bg-paper text-ink border border-rule rounded-ui focus:outline-none focus:ring-1 focus:ring-ink"
             />
           </div>
 
           <div className="space-y-2">
-            <div className="text-label font-medium text-heading">Szablon startowy</div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup" aria-label="Szablon dokumentu">
+            <div className="text-label font-medium text-heading">{t('Szablon startowy')}</div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup" aria-label={t('Szablon dokumentu')}>
               {DOCUMENT_TEMPLATES.map((tpl) => {
                 const selected = template === tpl.id;
                 return (
@@ -167,9 +173,9 @@ export function NewDocumentModal({
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-ui font-medium text-heading leading-snug">{tpl.label}</span>
+                      <span className="text-ui font-medium text-heading leading-snug">{tm(tpl.label)}</span>
                     </div>
-                    <p className="text-meta text-muted mt-1 leading-snug">{tpl.description}</p>
+                    <p className="text-meta text-muted mt-1 leading-snug">{tm(tpl.description)}</p>
                   </button>
                 );
               })}
@@ -177,8 +183,8 @@ export function NewDocumentModal({
           </div>
 
           <div className="space-y-2">
-            <div className="text-label font-medium text-heading">Czcionka dokumentu (zgodna 1:1 z Word i PDF)</div>
-            <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Profil czcionki">
+            <div className="text-label font-medium text-heading">{t('Czcionka dokumentu (zgodna 1:1 z Word i PDF)')}</div>
+            <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={t('Profil czcionki')}>
               {DOCUMENT_FONT_PRESETS.map((fp) => {
                 const selected = fontPreset === fp.id;
                 return (
@@ -197,7 +203,7 @@ export function NewDocumentModal({
                     }`}
                   >
                     <div className="text-label font-medium text-heading">{fp.label}</div>
-                    <div className="text-meta text-muted truncate">{fp.hint}</div>
+                    <div className="text-meta text-muted truncate">{tm(fp.hint)}</div>
                   </button>
                 );
               })}
@@ -206,7 +212,7 @@ export function NewDocumentModal({
 
           {(error || nameValidationError) && (
             <p role="alert" className="text-label text-danger bg-danger-soft border border-danger-strong rounded-ui px-3 py-2">
-              {error ?? nameValidationError}
+              {tm(error ?? nameValidationError)}
             </p>
           )}
 
@@ -216,9 +222,7 @@ export function NewDocumentModal({
               disabled={busy}
               onClick={onClose}
               className="px-3.5 py-1.5 text-label font-medium action-secondary transition-colors"
-            >
-              Anuluj
-            </button>
+            >{t('Anuluj')}</button>
             <button
               type="submit"
               disabled={busy || Boolean(nameValidationError)}
@@ -226,7 +230,7 @@ export function NewDocumentModal({
               className="inline-flex items-center gap-1.5 px-4 py-1.5 text-label font-medium action-primary transition-colors"
             >
               <FilePlus2 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{busy ? 'Tworzenie…' : 'Utwórz i otwórz'}</span>
+              <span>{busy ? t('Tworzenie…') : t('Utwórz i otwórz')}</span>
             </button>
           </div>
         </form>

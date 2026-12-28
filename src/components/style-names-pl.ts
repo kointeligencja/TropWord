@@ -1,3 +1,5 @@
+import { getLang } from '../i18n';
+
 /**
  * Polish labels for Word's built-in paragraph styles, shown in the Folio formatting bar's style picker.
  * Display only: the stored style id (`Heading1`) never changes, and onValueChange still carries the id.
@@ -34,10 +36,17 @@ for (const [name, id] of [['toc 1', 'TOC1'], ['List Paragraph', 'ListParagraph']
 }
 for (let i = 2; i <= 9; i += 1) BY_KEY.set(key(`toc ${i}`), `Spis treści ${i}`);
 
-/** Polish label for a known English style id/name, or undefined (unknown/custom/Polish names stay as they are). */
-export function polishStyleName(idOrName: string): string | undefined {
-  return BY_KEY.get(key(idOrName));
+/** Word's own English names, from the ids: `Heading1` → "Heading 1", `BodyText` → "Body Text". */
+const englishName = (id: string): string => id.replace(/^TOC(?=.)/, 'TOC ').replace(/([a-z])(?=[A-Z0-9])/g, '$1 ');
+const ENGLISH_BY_POLISH = new Map(NAMES.map(([id, pl]) => [pl, englishName(id)]));
+
+/** Label (in the interface language) for a known English style id/name, or undefined (unknown/custom/Polish names stay as they are). */
+export function styleLabel(idOrName: string): string | undefined {
+  const polish = BY_KEY.get(key(idOrName));
+  return polish && getLang() === 'en' ? ENGLISH_BY_POLISH.get(polish) : polish;
 }
 
-/** id → Polish label for the select `items` prop (so the closed picker shows the label for a selected id). */
+/** id → label for the select `items` prop (so the closed picker shows the label for a selected id). */
 export const POLISH_STYLE_ITEMS: Readonly<Record<string, string>> = Object.fromEntries(NAMES);
+const ENGLISH_STYLE_ITEMS: Readonly<Record<string, string>> = Object.fromEntries(NAMES.map(([id]) => [id, englishName(id)]));
+export const styleItems = () => (getLang() === 'en' ? ENGLISH_STYLE_ITEMS : POLISH_STYLE_ITEMS);

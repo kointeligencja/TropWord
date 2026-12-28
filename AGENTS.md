@@ -31,6 +31,7 @@ Instructions for AI agents (Claude Code, Codex, Gemini and others) working in th
 
 ## Other rules
 
+- **Every action leaves the cursor where the user needs it next (owner rule, 2026-12-24).** No extra click before typing or dictating. Every dialog uses `useModalFocus` (keys never reach the contract behind it) and starts in its main field; a field that opens takes the focus before the next key press; finishing an action returns the focus. Unfinished text is never dropped silently. Cover each new dialog or field in `tests/e2e/cursor-ready.spec.ts`.
 - **The legacy `ooxml` engine and the `sheet` window were removed (owner decision D16, 2026-12-14).** `folio` is the only engine and window; there is no `LEXDOCX_ENGINE`, `LEXDOCX_UI` or `LEXDOCX_ACCEPTANCE_ENGINES`. `src/core/docx-model.ts` is a shared OOXML library (parse, serialise, story/revision helpers) used by `folio`, export, compare and the tests; it is not an engine. Do not reintroduce an engine switch without a separate owner OK.
 - Contributor rules: [CONTRIBUTING.md](CONTRIBUTING.md). Security: [SECURITY.md](SECURITY.md).
 - Do not change the Trop file contract without an explicit owner decision. That covers:

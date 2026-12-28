@@ -6,14 +6,15 @@
 import { cloneElement, createContext, isValidElement, useContext, type ReactElement, type ReactNode } from 'react';
 import { Select } from '@base-ui/react/select';
 import type { FolioUIComponents } from '@stll/folio-react';
-import { POLISH_STYLE_ITEMS, polishStyleName } from './style-names-pl';
+import { POLISH_STYLE_ITEMS, styleItems, styleLabel } from './style-names-pl';
+import { t } from '../i18n';
 
 type FolioSelect = FolioUIComponents['Select'];
 const cn = (...parts: Array<string | undefined>): string => parts.filter(Boolean).join(' ');
 
 /** The style picker renders `<span style>{name}</span>`; keep the span (its look) and translate its text. */
 function translateChildren(value: string, children: ReactNode): ReactNode {
-  const byId = polishStyleName(value);
+  const byId = styleLabel(value);
   if (byId) {
     if (isValidElement(children)) return cloneElement(children as ReactElement<{ children?: ReactNode }>, {}, byId);
     return byId;
@@ -21,7 +22,7 @@ function translateChildren(value: string, children: ReactNode): ReactNode {
   if (isValidElement(children)) {
     const inner = (children.props as { children?: ReactNode }).children;
     if (typeof inner === 'string') {
-      const byName = polishStyleName(inner);
+      const byName = styleLabel(inner);
       if (byName) return cloneElement(children as ReactElement<{ children?: ReactNode }>, {}, byName);
     }
   }
@@ -33,11 +34,11 @@ function translateChildren(value: string, children: ReactNode): ReactNode {
  * pickers share one Select): a style id, an alignment, a zoom factor, a font size or else a font name.
  */
 export function pickerName(value: unknown, className?: string): string {
-  if (className?.includes('folio-style-picker') || (typeof value === 'string' && Object.hasOwn(POLISH_STYLE_ITEMS, value))) return 'Styl akapitu';
-  if (typeof value === 'string' && ['left', 'center', 'right', 'both', 'justify', 'start', 'end'].includes(value)) return 'Wyrównanie akapitu';
+  if (className?.includes('folio-style-picker') || (typeof value === 'string' && Object.hasOwn(POLISH_STYLE_ITEMS, value))) return t('Styl akapitu');
+  if (typeof value === 'string' && ['left', 'center', 'right', 'both', 'justify', 'start', 'end'].includes(value)) return t('Wyrównanie akapitu');
   const number = typeof value === 'number' ? value : typeof value === 'string' && /^\d+(?:[.,]\d+)?(?:\s*pt)?$/.test(value) ? Number.parseFloat(value.replace(',', '.')) : NaN;
-  if (Number.isFinite(number)) return number <= 4 ? 'Powiększenie' : 'Rozmiar czcionki';
-  return 'Czcionka';
+  if (Number.isFinite(number)) return number <= 4 ? t('Powiększenie') : t('Rozmiar czcionki');
+  return t('Czcionka');
 }
 const PickerValue = createContext<unknown>(undefined);
 
@@ -48,7 +49,7 @@ export const FOLIO_SELECT_PL: FolioSelect = {
       <Select.Root
         {...props}
         value={value}
-        items={items ?? (typeof value === 'string' && Object.hasOwn(POLISH_STYLE_ITEMS, value) ? POLISH_STYLE_ITEMS : undefined)}
+        items={items ?? (typeof value === 'string' && Object.hasOwn(POLISH_STYLE_ITEMS, value) ? styleItems() : undefined)}
       />
     </PickerValue.Provider>
   ),

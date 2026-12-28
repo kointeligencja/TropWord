@@ -279,7 +279,7 @@ test('Zadania dla Asystenta: Option B pill, dictation-first composer, MCP inspec
   }
 });
 
-test('lawyer tasks QA polish: ⌘⇧. idle in search input, stacked delete undo, text_changed repin, retarget draft confirm, comment jump', async ({
+test('lawyer tasks QA polish: ⌘⇧. idle in search input, stacked delete undo, text_changed repin, retarget keeps the draft, comment jump', async ({
   page,
 }) => {
   const hub = await startHub(['recenzja-lo']);
@@ -303,7 +303,7 @@ test('lawyer tasks QA polish: ⌘⇧. idle in search input, stacked delete undo,
     await expect(page.getByTestId('task-composer')).toHaveCount(0);
     await page.getByTestId('inspector-filter-toggle').click();
 
-    // 2. Retargeting a >80-char unsaved dictation draft asks for confirmation and preserves draft when dismissed.
+    // 2. Choosing another passage keeps the unsaved dictation draft, without a question; the task then concerns that passage.
     await dragSelectInBodyParagraph(page, '14 dni');
     await page.getByTestId('selection-pill-assign').click();
     const composer = page.getByTestId('task-composer-textarea');
@@ -311,14 +311,18 @@ test('lawyer tasks QA polish: ⌘⇧. idle in search input, stacked delete undo,
       'Proszę bardzo dokładnie doprecyzować termin płatności oraz dodać zastrzeżenie o odsetkach ustawowych za opóźnienie w transakcjach handlowych.';
     await composer.fill(longDraft);
 
-    let confirmCount = 0;
-    page.once('dialog', async (dialog) => {
-      confirmCount += 1;
+    let dialogs = 0;
+    page.on('dialog', async (dialog) => {
+      dialogs += 1;
       await dialog.dismiss();
     });
     await dragSelectInBodyParagraph(page, 'dwóch');
     await page.getByTestId('selection-pill-assign').click();
-    expect(confirmCount).toBe(1);
+    await expect(page.getByTestId('task-composer')).toContainText('sporządzono');
+    await expect(composer).toHaveValue(longDraft);
+    expect(dialogs).toBe(0);
+    await dragSelectInBodyParagraph(page, '14 dni');
+    await page.getByTestId('selection-pill-assign').click();
     await expect(composer).toHaveValue(longDraft);
 
     // Submit task #1 and add task #2.

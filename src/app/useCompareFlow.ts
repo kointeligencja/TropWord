@@ -8,6 +8,7 @@ import type {
 import { hubClient } from '../api/hub-client';
 import type { DiskCompareContext, OpenChangesChoice } from '../components/CompareVersionsModal';
 import { pushNotice as notify } from './notice-store';
+import { t } from '../i18n';
 
 interface UseCompareFlowArgs {
   model: DocumentModel | null;
@@ -113,14 +114,14 @@ export function useCompareFlow({
         setCompareOverwrite(false);
         void refreshWorkspaceList();
         if (!showCompareModalRef.current) {
-          notify(`Porównanie z dyskiem zakończone: zapisano ${res.outputFileName}.`);
+          notify(t`Porównanie z dyskiem zakończone: zapisano ${res.outputFileName}.`);
         }
       } else if (!showCompareModalRef.current) {
         notify(res.reason, 'error');
       }
     } catch (err) {
       if (seq !== compareSeq.current) return;
-      const msg = err instanceof Error ? err.message : 'Nie udało się porównać sesji z wersją na dysku.';
+      const msg = err instanceof Error ? err.message : t('Nie udało się porównać sesji z wersją na dysku.');
       setCompareError(msg);
       if (!showCompareModalRef.current) {
         notify(msg, 'error');
@@ -136,8 +137,8 @@ export function useCompareFlow({
     const expectedOutputName = `${model.fileName.replace(/\.docx$/i, '')}.redline.docx`;
     setDiskCompare({
       target,
-      sessionLabel: `${model.fileName} (sesja w TropWord, rev. ${model.docRevision})`,
-      diskLabel: `${externalChange.fileName} (wersja na dysku — ${target})`,
+      sessionLabel: t`${model.fileName} (sesja w TropWord, rev. ${model.docRevision})`,
+      diskLabel: t`${externalChange.fileName} (wersja na dysku — ${target})`,
       expectedOutputName,
     });
     resetCompareOutcome();
@@ -177,14 +178,14 @@ export function useCompareFlow({
         setCompareOverwrite(false);
         void refreshWorkspaceList();
         if (!showCompareModalRef.current) {
-          notify(`Porównanie zakończone: zapisano ${res.outputFileName}.`);
+          notify(t`Porównanie zakończone: zapisano ${res.outputFileName}.`);
         }
       } else if (!showCompareModalRef.current) {
         notify(res.reason, 'error');
       }
     } catch (err) {
       if (seq !== compareSeq.current) return;
-      const msg = err instanceof Error ? err.message : 'Nie udało się porównać wersji dokumentów.';
+      const msg = err instanceof Error ? err.message : t('Nie udało się porównać wersji dokumentów.');
       setCompareError(msg);
       if (!showCompareModalRef.current) {
         notify(msg, 'error');

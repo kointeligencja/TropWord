@@ -22,3 +22,6 @@ server.js
 .claude/worktrees/
 test-results/
 playwright-report/
+
+# katalog tymczasowy testu hub-security
+.rh1-dev-workspace-*/

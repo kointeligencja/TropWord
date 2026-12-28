@@ -1,8 +1,10 @@
+import { useModalFocus } from './useModalFocus';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatLocalDateTime } from './format-local-date';
 import { humanAnchorLabel, useAnchorLabeler } from './para-label';
 import { Check, Copy, Play, Terminal, X } from 'lucide-react';
 import type { SessionLogEntry, SnapshotAnchor, TrackedChangeSummary, WorkMode } from '../core/types';
+import { t, tm } from '../i18n';
 
 interface McpConnectModalProps {
   docId: string;
@@ -82,7 +84,7 @@ export function buildPresetCalls(options: {
       args: {
         anchorId: commentTargetId,
         quote: commentQuote,
-        body: 'Testowy komentarz z wywołania propose_batch — do przeglądu w panelu zmian.',
+        body: t('Testowy komentarz z wywołania propose_batch — do przeglądu w panelu zmian.'),
         category: 'question',
       },
     });
@@ -92,8 +94,8 @@ export function buildPresetCalls(options: {
       args: {
         afterAnchorId: insertTargetId,
         style: 'Normal',
-        text: 'Odpowiedzialność Stron z tytułu szkody wyrządzonej umyślnie nie podlega wyłączeniu (art. 473 § 2 k.c.).',
-        reason: 'Standardowe zastrzeżenie granic wyłączenia odpowiedzialności.',
+        text: t('Odpowiedzialność Stron z tytułu szkody wyrządzonej umyślnie nie podlega wyłączeniu (art. 473 § 2 k.c.).'),
+        reason: t('Standardowe zastrzeżenie granic wyłączenia odpowiedzialności.'),
         legalBasis: ['art. 473 § 2 k.c.'],
       },
     });
@@ -104,8 +106,8 @@ export function buildPresetCalls(options: {
       args: {
         afterAnchorId: insertTargetId,
         style: 'Normal',
-        text: 'Odpowiedzialność Stron z tytułu szkody wyrządzonej umyślnie nie podlega wyłączeniu (art. 473 § 2 k.c.).',
-        reason: 'Standardowe zastrzeżenie granic wyłączenia odpowiedzialności.',
+        text: t('Odpowiedzialność Stron z tytułu szkody wyrządzonej umyślnie nie podlega wyłączeniu (art. 473 § 2 k.c.).'),
+        reason: t('Standardowe zastrzeżenie granic wyłączenia odpowiedzialności.'),
         legalBasis: ['art. 473 § 2 k.c.'],
       },
     });
@@ -113,8 +115,8 @@ export function buildPresetCalls(options: {
 
   const batchDesc =
     batchSteps.length === 2
-      ? `Wysyła pakiet 2 kroków na bieżącym dokumencie: komentarz (${commentPlace}) i klauzulę po ${insertPlace} z flagą „do sprawdzenia”.`
-      : `Wstawia nową klauzulę po ${insertPlace} z podstawą prawną art. 473 § 2 k.c. i flagą „do sprawdzenia”.`;
+      ? t`Wysyła pakiet 2 kroków na bieżącym dokumencie: komentarz (${commentPlace}) i klauzulę po ${insertPlace} z flagą „do sprawdzenia”.`
+      : t`Wstawia nową klauzulę po ${insertPlace} z podstawą prawną art. 473 § 2 k.c. i flagą „do sprawdzenia”.`;
 
   const staleAnchor = bodyAnchors[0] ?? anchors[0];
   const staleAnchorId = staleAnchor?.stableId || staleAnchor?.anchorId || 'p_001';
@@ -131,14 +133,14 @@ export function buildPresetCalls(options: {
   const presets: PresetCall[] = [
     {
       id: 'inspect_doc',
-      label: 'inspect_document (odczyt struktury)',
-      description: 'Zwraca aktualne akapity bieżącego dokumentu wraz ze stałymi identyfikatorami stableId (pid_*).',
+      label: t('inspect_document (odczyt struktury)'),
+      description: t('Zwraca aktualne akapity bieżącego dokumentu wraz ze stałymi identyfikatorami stableId (pid_*).'),
       tool: 'inspect_document',
       args: (docId) => ({ docId }),
     },
     {
       id: 'propose_batch_live',
-      label: 'propose_batch (pakiet zmian na żywo)',
+      label: t('propose_batch (pakiet zmian na żywo)'),
       description: batchDesc,
       tool: 'propose_batch',
       args: (docId) => ({
@@ -148,22 +150,22 @@ export function buildPresetCalls(options: {
     },
     {
       id: 'run_audit',
-      label: 'run_legal_audit (audyt prawniczy)',
-      description: 'Uruchamia deterministyczny lokalny audyt definicji, odesłań §, cytowań i kontroli przed wysłaniem.',
+      label: t('run_legal_audit (audyt prawniczy)'),
+      description: t('Uruchamia deterministyczny lokalny audyt definicji, odesłań §, cytowań i kontroli przed wysłaniem.'),
       tool: 'run_legal_audit',
       args: (docId) => ({ docId }),
     },
     {
       id: 'stale_anchor',
-      label: 'Test odrzucenia błędnej kotwicy',
-      description: `Wysyła nieistniejący cytat oldText do ${stalePlace} — walidator zwraca jawne „nie zastosowano”.`,
+      label: t('Test odrzucenia błędnej kotwicy'),
+      description: t`Wysyła nieistniejący cytat oldText do ${stalePlace} — walidator zwraca jawne „nie zastosowano”.`,
       tool: 'propose_edit',
       args: (docId) => ({
         docId,
         anchorId: staleAnchorId,
-        oldText: 'nieistniejący fragment testowy',
-        newText: 'zastąpiony fragment testowy',
-        reason: 'Symulacja nieaktualnej kotwicy po ręcznej edycji prawnika.',
+        oldText: t('nieistniejący fragment testowy'),
+        newText: t('zastąpiony fragment testowy'),
+        reason: t('Symulacja nieaktualnej kotwicy po ręcznej edycji prawnika.'),
       }),
     },
   ];
@@ -173,30 +175,30 @@ export function buildPresetCalls(options: {
     const foreignPlace = labelFor(foreignChange.anchorId);
     presets.push({
       id: 'foreign_track_change_guard',
-      label: 'Test blokady edycji cudzej zmiany',
-      description: `Próbuje edytować fragment wewnątrz otwartej zmiany autora ${foreignChange.author} (${foreignPlace}) — twarde odrzucenie.`,
+      label: t('Test blokady edycji cudzej zmiany'),
+      description: t`Próbuje edytować fragment wewnątrz otwartej zmiany autora ${foreignChange.author} (${foreignPlace}) — twarde odrzucenie.`,
       tool: 'propose_edit',
       args: (docId) => ({
         docId,
         anchorId: foreignChange.anchorId,
         oldText: foreignQuote,
         newText: `${foreignQuote} (korekta)`,
-        reason: `Test ochrony otwartej zmiany autora ${foreignChange.author}.`,
+        reason: t`Test ochrony otwartej zmiany autora ${foreignChange.author}.`,
       }),
     });
   } else if (options.workMode === 'draft') {
     presets.push({
       id: 'save_working_copy',
-      label: 'save_working_copy (zapis kopii roboczej)',
-      description: 'Zapisuje kopię roboczą (.asystent.docx) i sesję bez naruszania pliku oryginalnego.',
+      label: t('save_working_copy (zapis kopii roboczej)'),
+      description: t('Zapisuje kopię roboczą (.asystent.docx) i sesję bez naruszania pliku oryginalnego.'),
       tool: 'save_working_copy',
       args: (docId) => ({ docId }),
     });
   } else {
     presets.push({
       id: 'typography_guard',
-      label: 'Test blokady typografii (Track Changes)',
-      description: 'Próbuje uruchomić typografię na całym dokumencie w trybie recenzji — blokada bezpieczeństwa.',
+      label: t('Test blokady typografii (Track Changes)'),
+      description: t('Próbuje uruchomić typografię na całym dokumencie w trybie recenzji — blokada bezpieczeństwa.'),
       tool: 'apply_typography',
       args: (docId) => ({
         docId,
@@ -221,10 +223,10 @@ export function buildMcpConfigs(options: {
   port: string;
   binPath: string;
 } {
-  const binPath = options.mcpBinPath?.trim() || '<ścieżka-do-TropWord>/bin/lex-docx-mcp.mjs';
+  const binPath = options.mcpBinPath?.trim() || t('<ścieżka-do-TropWord>/bin/lex-docx-mcp.mjs');
   const workspace = options.workspaceDir || '/sciezka/do/akt-sprawy';
   const port = String(options.hubPort && Number.isInteger(options.hubPort) && options.hubPort > 0 ? options.hubPort : 43123);
-  const authorPlaceholder = options.defaultAuthor.trim() || 'Twoje imię i nazwisko';
+  const authorPlaceholder = options.defaultAuthor.trim() || t('Twoje imię i nazwisko');
 
   const claudeConfig = JSON.stringify(
     {
@@ -303,6 +305,8 @@ export function McpConnectModal({
   t3ThreadBound = false,
   onUnbindT3Thread,
 }: McpConnectModalProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useModalFocus(dialogRef);
   const anchorLabel = useAnchorLabeler();
   const [tab, setTab] = useState<'runner' | 'config'>(initialTab);
   // R4h B6: the newest entries first; the older ones are one click away, none is dropped.
@@ -370,6 +374,7 @@ export function McpConnectModal({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="mcp-modal-title"
@@ -378,17 +383,13 @@ export function McpConnectModal({
       <div className="w-full max-w-2xl max-h-[88vh] bg-card border border-rule rounded-[12px] shadow-dialog flex flex-col overflow-hidden">
         <div className="px-6 py-4 border-b border-rule flex items-center justify-between gap-4 shrink-0">
           <div>
-            <h2 id="mcp-modal-title" className="text-dialog-title font-medium text-heading">
-              Połączenie z asystentem AI (MCP)
-            </h2>
-            <p className="text-label text-muted mt-0.5">
-              Lokalny hub obsługuje wiele sesji przez stdio. Połączenie nie wymaga kluczy API.
-            </p>
+            <h2 id="mcp-modal-title" className="text-dialog-title font-medium text-heading">{t('Połączenie z asystentem AI (MCP)')}</h2>
+            <p className="text-label text-muted mt-0.5">{t('Lokalny hub obsługuje wiele sesji przez stdio. Połączenie nie wymaga kluczy API.')}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Zamknij okno połączenia MCP"
+            aria-label={t('Zamknij okno połączenia MCP')}
             className="p-2 text-muted hover:text-ink hover:bg-selected rounded-ui transition-colors"
           >
             <X className="w-4 h-4" aria-hidden="true" />
@@ -405,9 +406,7 @@ export function McpConnectModal({
                 ? 'border-ink text-heading'
                 : 'border-transparent text-muted hover:text-ink'
             }`}
-          >
-            Testowe wywołania MCP (na żywo)
-          </button>
+          >{t('Testowe wywołania MCP (na żywo)')}</button>
           <button
             type="button"
             onClick={() => setTab('config')}
@@ -416,9 +415,7 @@ export function McpConnectModal({
                 ? 'border-ink text-heading'
                 : 'border-transparent text-muted hover:text-ink'
             }`}
-          >
-            Konfiguracja: Claude Desktop · Claude Code · Codex · T3 Code
-          </button>
+          >{t('Konfiguracja: Claude Desktop · Claude Code · Codex · T3 Code')}</button>
         </div>
 
         {onChangeShareSelectionWithAssistant && (
@@ -432,9 +429,9 @@ export function McpConnectModal({
                   onChange={(e) => onChangeShareSelectionWithAssistant(e.target.checked)}
                   className="accent-primary"
                 />
-                <span className="font-medium">Udostępniaj Asystentowi bieżące zaznaczenie</span>
+                <span className="font-medium">{t('Udostępniaj Asystentowi bieżące zaznaczenie')}</span>
               </label>
-              <span className="text-meta text-muted shrink-0">tylko w RAM, bez zapisu na dysk</span>
+              <span className="text-meta text-muted shrink-0">{t('tylko w RAM, bez zapisu na dysk')}</span>
             </div>
             {t3ThreadBound && (
               <div
@@ -443,7 +440,7 @@ export function McpConnectModal({
               >
                 <span className="inline-flex items-center gap-1.5 text-heading font-medium">
                   <span className="w-2 h-2 rounded-full shrink-0" style={{ background: 'var(--s-ok)' }} aria-hidden="true" />
-                  <span>Połączono z T3 Code — „Wyślij” wybudza rozmowę bez blokowania czatu</span>
+                  <span>{t('Połączono z T3 Code — „Wyślij” wybudza rozmowę bez blokowania czatu')}</span>
                 </span>
                 {onUnbindT3Thread && (
                   <button
@@ -451,9 +448,7 @@ export function McpConnectModal({
                     data-testid="mcp-modal-unbind-t3"
                     onClick={() => void onUnbindT3Thread()}
                     className="text-meta text-muted hover:text-danger font-medium transition-colors shrink-0"
-                  >
-                    Odłącz
-                  </button>
+                  >{t('Odłącz')}</button>
                 )}
               </div>
             )}
@@ -463,11 +458,7 @@ export function McpConnectModal({
         <div className="flex-1 overflow-y-auto p-6 space-y-5">
           {tab === 'runner' ? (
             <>
-              <p className="text-label text-muted leading-relaxed">
-                „Wywołaj narzędzie” wysyła żądanie do lokalnego Huba
-                (<code className="font-mono">POST /api/mcp/call</code>). Edytor synchronizuje się
-                na bieżąco przez WebSocket.
-              </p>
+              <p className="text-label text-muted leading-relaxed">{t('„Wywołaj narzędzie” wysyła żądanie do lokalnego Huba (')}<code className="font-mono">{t('POST /api/mcp/call')}</code>{t('). Edytor synchronizuje się na bieżąco przez WebSocket.')}</p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {presetCalls.map((preset) => (
@@ -490,7 +481,7 @@ export function McpConnectModal({
                       className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-label font-medium action-primary transition-colors"
                     >
                       <Play className="w-3 h-3" aria-hidden="true" />
-                      <span>{runningId === preset.id ? 'Wykonywanie…' : 'Wywołaj narzędzie'}</span>
+                      <span>{runningId === preset.id ? t('Wykonywanie…') : t('Wywołaj narzędzie')}</span>
                     </button>
                   </div>
                 ))}
@@ -500,7 +491,7 @@ export function McpConnectModal({
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-1.5 text-label font-medium text-ink">
                     <Terminal className="w-3.5 h-3.5 text-muted" aria-hidden="true" />
-                    <span>Odpowiedź narzędzia: {lastOutput.tool}</span>
+                    <span>{t('Odpowiedź narzędzia:')}{' '}{lastOutput.tool}</span>
                   </div>
                   <pre className="p-3.5 bg-canvas text-ink border border-rule rounded-ui text-meta font-mono overflow-x-auto leading-relaxed">
                     {JSON.stringify(lastOutput.result, null, 2)}
@@ -510,9 +501,7 @@ export function McpConnectModal({
 
               {logs.length > 0 && (
                 <div className="space-y-2 pt-2 border-t border-rule">
-                  <h3 className="text-label font-medium text-ink">
-                    Ostatnie zdarzenia w historii dokumentu
-                  </h3>
+                  <h3 className="text-label font-medium text-ink">{t('Ostatnie zdarzenia w historii dokumentu')}</h3>
                   <div className="divide-y divide-rule border border-rule rounded-ui bg-paper">
                     {(showAllLogs ? logs : logs.slice(0, 6)).map((entry) => (
                       <div key={entry.id} className="px-3 py-2 text-label flex items-start justify-between gap-3">
@@ -534,7 +523,7 @@ export function McpConnectModal({
                               {entry.status === 'applied' ? 'zastosowano' : 'odrzucono'}
                             </span>
                           </div>
-                          <p className="text-muted mt-0.5">{entry.reason || entry.summary}</p>
+                          <p className="text-muted mt-0.5">{tm(entry.reason || entry.summary)}</p>
                         </div>
                         <span className="font-mono text-meta text-muted shrink-0 tabular-nums">
                           {formatLocalDateTime(entry.timestamp)}
@@ -544,7 +533,7 @@ export function McpConnectModal({
                   </div>
                   {logs.length > 6 && (
                     <button type="button" onClick={() => setShowAllLogs((value) => !value)} className="text-label text-ink font-medium hover:underline">
-                      {showAllLogs ? 'Pokaż tylko najnowsze wpisy' : `Pokaż starsze wpisy (liczba wszystkich wpisów: ${logs.length})`}
+                      {showAllLogs ? t('Pokaż tylko najnowsze wpisy') : t`Pokaż starsze wpisy (liczba wszystkich wpisów: ${logs.length})`}
                     </button>
                   )}
                 </div>
@@ -554,9 +543,7 @@ export function McpConnectModal({
             <div className="space-y-5 text-label">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="font-medium text-ink">
-                    Claude Desktop (claude_desktop_config.json)
-                  </span>
+                  <span className="font-medium text-ink">{t('Claude Desktop (claude_desktop_config.json)')}</span>
                   <button
                     type="button"
                     onClick={() => copyText('claude', claudeConfig)}
@@ -567,7 +554,7 @@ export function McpConnectModal({
                     ) : (
                       <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                     )}
-                    <span>{copiedId === 'claude' ? 'Skopiowano' : 'Kopiuj'}</span>
+                    <span>{copiedId === 'claude' ? t('Skopiowano') : t('Kopiuj')}</span>
                   </button>
                 </div>
                 <pre className="p-3 bg-canvas text-ink border border-rule rounded-ui font-mono text-meta overflow-x-auto">
@@ -577,7 +564,7 @@ export function McpConnectModal({
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="font-medium text-ink">Codex (~/.codex/config.toml)</span>
+                  <span className="font-medium text-ink">{t('Codex (~/.codex/config.toml)')}</span>
                   <button
                     type="button"
                     onClick={() => copyText('codex', codexConfig)}
@@ -588,7 +575,7 @@ export function McpConnectModal({
                     ) : (
                       <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                     )}
-                    <span>{copiedId === 'codex' ? 'Skopiowano' : 'Kopiuj'}</span>
+                    <span>{copiedId === 'codex' ? t('Skopiowano') : t('Kopiuj')}</span>
                   </button>
                 </div>
                 <pre className="p-3 bg-canvas text-ink border border-rule rounded-ui font-mono text-meta overflow-x-auto">
@@ -598,9 +585,7 @@ export function McpConnectModal({
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="font-medium text-ink">
-                    T3 Code (wiele wątków na jednym porcie)
-                  </span>
+                  <span className="font-medium text-ink">{t('T3 Code (wiele wątków na jednym porcie)')}</span>
                   <button
                     type="button"
                     onClick={() => copyText('t3', t3CodeCmd)}
@@ -611,25 +596,21 @@ export function McpConnectModal({
                     ) : (
                       <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                     )}
-                    <span>{copiedId === 't3' ? 'Skopiowano' : 'Kopiuj'}</span>
+                    <span>{copiedId === 't3' ? t('Skopiowano') : t('Kopiuj')}</span>
                   </button>
                 </div>
                 <pre className="p-3 bg-canvas text-ink border border-rule rounded-ui font-mono text-meta overflow-x-auto">
                   {t3CodeCmd}
                 </pre>
-                <p className="text-muted">
-                  W katalogu <code className="font-mono">/skills</code> znajdują się gotowe szablony
-                  przenośne: <code className="font-mono">review-contract</code>,{' '}
-                  <code className="font-mono">nda-check</code> oraz{' '}
-                  <code className="font-mono">polish-and-verify</code>.
+                <p className="text-muted">{t('W katalogu')}{' '}<code className="font-mono">{t('/skills')}</code>{' '}{t('znajdują się gotowe szablony przenośne:')}{' '}<code className="font-mono">{t('review-contract')}</code>,{' '}
+                  <code className="font-mono">{t('nda-check')}</code>{' '}{t('oraz')}{' '}
+                  <code className="font-mono">{t('polish-and-verify')}</code>.
                 </p>
               </div>
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="font-medium text-ink">
-                    Claude Code (CLI) — bezblokadowe wybudzanie (.claude/settings.json)
-                  </span>
+                  <span className="font-medium text-ink">{t('Claude Code (CLI) — bezblokadowe wybudzanie (.claude/settings.json)')}</span>
                   <button
                     type="button"
                     data-testid="copy-claude-code-hook"
@@ -641,23 +622,16 @@ export function McpConnectModal({
                     ) : (
                       <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                     )}
-                    <span>{copiedId === 'claude-hook' ? 'Skopiowano' : 'Kopiuj'}</span>
+                    <span>{copiedId === 'claude-hook' ? t('Skopiowano') : t('Kopiuj')}</span>
                   </button>
                 </div>
                 <pre className="p-3 bg-canvas text-ink border border-rule rounded-ui font-mono text-meta overflow-x-auto">
                   {claudeCodeHookConfig}
                 </pre>
                 <p className="text-muted leading-relaxed">
-                  <span className="font-medium text-ink">T3 Code</span> (dowolny model, w tym Codex i Claude)
-                  używa jednorazowego <code className="font-mono">--bind-t3</code> — czat zostaje wolny bez
-                  przycisku Stop. <span className="font-medium text-ink">Claude Code (CLI)</span> używa tego
-                  hooka <code className="font-mono">Stop</code> w <code className="font-mono">.claude/settings.json</code>{' '}
-                  — po każdym zakończonym przebiegu czat pozostaje bezczynny, a „Wyślij do Asystenta” wybudza go
-                  automatycznie (status „Połączono z Claude Code”).{' '}
-                  <span className="font-medium text-ink">Claude Desktop</span> i{' '}
-                  <span className="font-medium text-ink">Codex App</span> korzystają z pełnego MCP oraz przycisku
-                  „Kopiuj dla Asystenta”.
-                </p>
+                  <span className="font-medium text-ink">{t('T3 Code')}</span>{' '}{t('(dowolny model, w tym Codex i Claude) używa jednorazowego')}{' '}<code className="font-mono">{t('--bind-t3')}</code>{' '}{t('— czat zostaje wolny bez przycisku Stop.')}{' '}<span className="font-medium text-ink">{t('Claude Code (CLI)')}</span>{' '}{t('używa tego hooka')}{' '}<code className="font-mono">{t('Stop')}</code> w <code className="font-mono">{t('.claude/settings.json')}</code>{' '}{t('— po każdym zakończonym przebiegu czat pozostaje bezczynny, a „Wyślij do Asystenta” wybudza go automatycznie (status „Połączono z Claude Code”).')}{' '}
+                  <span className="font-medium text-ink">{t('Claude Desktop')}</span> i{' '}
+                  <span className="font-medium text-ink">{t('Codex App')}</span>{' '}{t('korzystają z pełnego MCP oraz przycisku „Kopiuj dla Asystenta”.')}</p>
               </div>
             </div>
           )}

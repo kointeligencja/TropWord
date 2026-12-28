@@ -7,5 +7,6 @@ export default defineConfig({
   timeout: 240_000,
   workers: 1,
   reporter: [['list']],
-  use: { headless: true, viewport: { width: 1400, height: 900 } },
+  // The window follows the browser language; the suite checks the Polish texts.
+  use: { headless: true, locale: 'pl-PL', viewport: { width: 1400, height: 900 } },
 });

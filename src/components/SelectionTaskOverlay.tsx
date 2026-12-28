@@ -6,6 +6,7 @@
  * All buttons preventDefault on mousedown so text selection & ⌘C copy are never disturbed.
  */
 import { Copy, ListTodo } from 'lucide-react';
+import { t } from '../i18n';
 
 export interface SelectionPillPosition {
   left: number;
@@ -63,7 +64,7 @@ export function SelectionTaskOverlay({
       data-tw-task-ui="true"
       data-placement={position.placement}
       role="toolbar"
-      aria-label="Akcje dla zaznaczonego fragmentu"
+      aria-label={t('Akcje dla zaznaczonego fragmentu')}
       style={{ left: `${position.left}px`, top: `${position.top}px` }}
       className="absolute z-[46] inline-flex items-center gap-0.5 rounded-full bg-card/95 backdrop-blur-md border border-edge shadow-dialog px-1 py-0.5 text-meta select-none"
       onMouseDown={(e) => {
@@ -77,11 +78,11 @@ export function SelectionTaskOverlay({
         data-tw-task-ui="true"
         onMouseDown={(e) => e.preventDefault()}
         onClick={onAssignTask}
-        title="Zleć Asystentowi zadanie dla zaznaczonego fragmentu (⌘⇧.)"
+        title={t('Zleć Asystentowi zadanie dla zaznaczonego fragmentu (⌘⇧.)')}
         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-meta font-medium text-heading hover:bg-selected transition-colors whitespace-nowrap"
       >
         <ListTodo className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--tw-task)' }} aria-hidden="true" />
-        <span>Zleć Asystentowi</span>
+        <span>{t('Zleć Asystentowi')}</span>
       </button>
 
       <span className="w-px h-3.5 bg-rule shrink-0" aria-hidden="true" />
@@ -92,8 +93,8 @@ export function SelectionTaskOverlay({
         data-tw-task-ui="true"
         onMouseDown={(e) => e.preventDefault()}
         onClick={onCopyReference}
-        aria-label="Kopiuj odnośnik dla Asystenta"
-        title="Kopiuj odnośnik dla Asystenta"
+        aria-label={t('Kopiuj odnośnik dla Asystenta')}
+        title={t('Kopiuj odnośnik dla Asystenta')}
         className="inline-flex items-center justify-center p-1 rounded-full text-muted hover:text-heading hover:bg-selected transition-colors"
       >
         <Copy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />

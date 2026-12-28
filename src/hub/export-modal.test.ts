@@ -61,5 +61,5 @@ test('N5 the export screen names no file format and describes both reasons for a
   assert.equal(source.includes('pakietu ZIP'), false);
   assert.match(html, /otwarta zmiana innego autora/);
   assert.match(html, /zmiana, której TropWord nie potrafi rozstrzygnąć/);
-  assert.match(source, /polishCount\(result\.leakAudit\.scannedFiles, 'część', 'części', 'części'\)/);
+  assert.match(source, /countText\(result\.leakAudit\.scannedFiles, 'część', 'części', 'części'\)/);
 });

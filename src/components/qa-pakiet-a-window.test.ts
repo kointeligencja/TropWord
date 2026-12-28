@@ -75,7 +75,7 @@ test('QA P1-4: one red banner: the window keeps folio-conflict (with its buttons
   assert.doesNotMatch(view, /noticeRef\.current\(next\.conflict\.reason/, 'the conflict is not pushed to the notice banner');
   assert.equal((view.match(/data-testid="folio-conflict"/g) ?? []).length, 2, 'both variants keep the test id');
   assert.equal((view.match(/Pobierz moją wersję \(\.docx\)/g) ?? []).length, 2);
-  assert.equal((view.match(/Wczytaj wersję z Hubu<\/button>/g) ?? []).length, 2);
+  assert.equal((view.match(/\{t\('Wczytaj wersję z Hubu'\)\}<\/button>/g) ?? []).length, 2);
   assert.match(view, /data-variant="secondary"[^>]*role|role="status" data-testid="folio-conflict" data-variant="secondary"/);
   const app = source('../App.tsx');
   assert.match(app, /data-testid="external-change-banner"/);
@@ -143,7 +143,7 @@ test('D15: a single accept or reject notice ends with the hub sentence about a c
     `${base} Komentarze zostawione w miejscu usuniętego tekstu: 2 (akapit 51).`,
   );
   const app = source('../App.tsx');
-  assert.match(app, /withKeptCommentNote\('Odrzucono zmianę\. Decyzja została zapisana w historii dokumentu\.', out\.retainedCommentsNote\)/);
-  assert.match(app, /withKeptCommentNote\('Przyjęto zmianę\. Decyzja została zapisana w historii dokumentu\.', out\.retainedCommentsNote\)/);
+  assert.match(app, /withKeptCommentNote\(t\('Odrzucono zmianę\. Decyzja została zapisana w historii dokumentu\.'\), out\.retainedCommentsNote\)/);
+  assert.match(app, /withKeptCommentNote\(t\('Przyjęto zmianę\. Decyzja została zapisana w historii dokumentu\.'\), out\.retainedCommentsNote\)/);
   assert.doesNotMatch(app, /Komentarz\(\?:e/, 'the window no longer scrapes the hub sentence out of decisionMessage');
 });
