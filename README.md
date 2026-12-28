@@ -75,6 +75,8 @@ Udostępniane narzędzia MCP (9, w stałej kolejności): `open_document`, `inspe
 Gotowe fragmenty z rzeczywistym portem działającego Huba, ścieżką do `bin/lex-docx-mcp.mjs` i nazwiskiem autora możesz też skopiować jednym kliknięciem w aplikacji: **`⋯` → Połączenie z asystentem → Konfiguracja**.
 
 ### Claude Desktop (`claude_desktop_config.json`)
+Na macOS prościej jest zainstalować dodatek `TropWord.mcpb` (patrz wyżej) — wtedy tego wpisu nie dodawaj.
+
 ```json
 {
   "mcpServers": {

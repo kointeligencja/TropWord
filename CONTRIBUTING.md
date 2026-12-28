@@ -41,6 +41,10 @@ Uruchomienie lokalne w trybie deweloperskim (Vite):
 npm run dev -- --workspace "/sciezka/do/katalogu-testowego" --demo
 ```
 
+### Dodatek do Claude Desktop
+
+`npm run build:mcpb` buduje `out/TropWord.mcpb` (serwer MCP i Hub w jednym procesie, bez osobnego Node). Test `scripts/mcpb.test.ts` buduje paczkę na próbę i uruchamia ją; po zmianach w `src/mcp/`, `server.ts` lub `scripts/build-mcpb.mjs` uruchom go i zainstaluj paczkę w Claude Desktop przed wydaniem.
+
 ## 3. Najważniejsze zasady projektu
 
 Bieżący kontrakt opisują [AGENTS.md](AGENTS.md) i [README.md](README.md). [docs/SPECYFIKACJA.md](docs/SPECYFIKACJA.md) to specyfikacja bazowa / historyczna z 2026-12-03 (pierwotne 8 narzędzi MCP, stan przed PDF). Każdy wkład (Pull Request) musi przestrzegać poniższych zasad:

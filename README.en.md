@@ -26,6 +26,12 @@ TropWord is free and open source, and runs on your computer. It has no AI of its
 
 Before you open a real contract with an assistant, check your plan’s terms: whether the provider trains on your data, how long it keeps it, and whether you need a data processing agreement.
 
+## Claude Desktop without a terminal (macOS)
+
+The `TropWord.mcpb` extension needs no Node, Git or config editing: double-click it, choose your contracts folder and enter your name (the author of your changes). Ask Claude to open a `.docx` from that folder and the editor opens in your default browser.
+
+The file is not published as a download yet. Build it from the repository with `npm ci && npm run build:mcpb`, which writes `out/TropWord.mcpb`. It is for macOS only, and its install settings are in Polish. If you already added `tropword` to `claude_desktop_config.json`, remove that entry first, so TropWord is not connected twice.
+
 ## Quick start
 
 You need [Node.js](https://nodejs.org) 24 or newer and [Git](https://git-scm.com). Tested on macOS and Linux; Windows is not tested.
