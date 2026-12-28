@@ -97,6 +97,8 @@ export interface BootstrapInfo {
   workspaceDir: string;
   hubPort?: number;
   mcpBinPath?: string;
+  /** True inside TropWord.mcpb, where there is no bin/ path to configure other programs with. */
+  desktopBundle?: boolean;
 }
 
 export interface HubWsEvent extends StateStamp {
@@ -114,7 +116,21 @@ export type EditorSaveOutcome =
   | { status: 'stale' | 'rejected'; docRevision: number; reason: string };
 
 export const SESSION_LOST_MESSAGE =
-  msg('Hub został uruchomiony ponownie i nie rozpoznaje tej karty (sesja przeglądarki wygasła). Otwórz nowy adres z #token=… wypisany przez Hub albo poleceniem „lex-docx-mcp --print-url”.');
+  msg('Hub został uruchomiony ponownie i nie rozpoznaje tej karty (sesja przeglądarki wygasła). Poproś asystenta AI o ponowne otwarcie dokumentu albo otwórz nowy adres z #token=… (polecenie „tropword --print-url”).');
+
+/** Why the window could not sign in. `no-token`: the address carried none and there is no session cookie. */
+export type SignInFailure = 'no-token' | 'malformed' | 'used' | 'expired' | 'unknown' | 'refused';
+
+export const SIGN_IN_REASONS: Record<SignInFailure, string> = {
+  'no-token': msg('Ten adres nie zawiera jednorazowego klucza (#token=…), a ta przeglądarka nie ma jeszcze sesji.'),
+  malformed: msg('Klucz w adresie (#token=…) jest pusty albo niepełny. Najpewniej adres nie skopiował się w całości.'),
+  used: msg('Ten adres został już raz użyty. Każdy adres działa tylko raz.'),
+  expired: msg('Ten adres stracił ważność. Adres działa przez 10 minut.'),
+  unknown: msg('Program nie zna tego klucza. Najpewniej adres pochodzi sprzed ponownego uruchomienia albo z innego okna programu.'),
+  refused: msg('Program odrzucił logowanie z tej przeglądarki (niezgodny adres strony). Otwórz adres w zwykłej przeglądarce.'),
+};
+
+export const SIGN_IN_NEXT_STEP = msg('Co zrobić: poproś asystenta AI o ponowne otwarcie dokumentu (z dodatkiem w Claude Desktop okno otworzy się samo). Przy uruchamianiu z terminala nowy adres wypisze polecenie „tropword --print-url”.');
 
 interface RevisionResponse extends StateStamp {
   decisionMessage: string;
@@ -149,32 +165,37 @@ class HubApiClient {
 
   async initSession(): Promise<BootstrapInfo> {
     // PRD §5: If opened with #token=... from CLI, exchange it for HttpOnly cookie and strip URL hash immediately
-    const hash = window.location.hash;
-    const match = hash.match(/token=([a-f0-9]+)/i);
+    const match = window.location.hash.match(/[#&]token=([^&]*)/i);
+    let failure: SignInFailure = 'no-token';
     if (match) {
       const urlToken = match[1];
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
-      const res = await fetch('/api/auth/exchange', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ token: urlToken }),
-      });
-      if (res.ok) {
-        const data = (await res.json()) as BootstrapInfo;
-        this.token = data.token;
-        this.connectWebSocket();
-        return data;
+      failure = 'malformed';
+      if (/^[a-f0-9]{64}$/i.test(urlToken)) {
+        const res = await fetch('/api/auth/exchange', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ token: urlToken }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as BootstrapInfo;
+          this.token = data.token;
+          this.connectWebSocket();
+          return data;
+        }
+        const body = (await res.json().catch(() => ({}))) as { reason?: string };
+        failure = res.status === 403 ? 'refused' : body.reason === 'used' || body.reason === 'expired' ? body.reason : 'unknown';
       }
+      console.warn(`[TropWord] Logowanie z adresu nieudane: ${failure}.`); // never the token itself
     }
 
+    // A browser that already has a session stays signed in even when the link in the address was no good.
     const res = await fetch('/api/auth/bootstrap', { method: 'POST', credentials: 'same-origin' });
     if (!res.ok) {
-      // Without a valid session cookie the hub answers 401: the page must be opened from the one-time
-      // URL (with #token=…) that the hub prints on start.
       throw new Error(
-        res.status === 401
-          ? t('Brak sesji z lokalnym Hubem MCP. Otwórz adres wypisany przez Hub przy starcie (z fragmentem #token=…) albo wypisz nowy poleceniem „lex-docx-mcp --print-url”.')
+        res.status === 401 || failure !== 'no-token'
+          ? `${t(SIGN_IN_REASONS[failure])} ${t(SIGN_IN_NEXT_STEP)}`
           : t('Nie udało się nawiązać bezpiecznej sesji z lokalnym Hubem MCP.')
       );
     }

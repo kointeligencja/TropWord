@@ -549,7 +549,7 @@ export const EN_HUB: Readonly<Record<string, string>> = {
   "Plik porównania „{0}” nie istnieje już w katalogu roboczym. Uruchom porównanie ponownie.": "The comparison file “{0}” no longer exists in the working folder. Run the comparison again.",
   "Ten plik porównania został zastąpiony nowszym; uruchom porównanie ponownie lub użyj nowego linku pobierania.": "This comparison file was replaced by a newer one; run the comparison again or use the new download link.",
   "Wymagany prawidłowy nagłówek X-LexDocx-Token dla operacji zapisu.": "The save request has no valid X-LexDocx-Token header.",
-  "Sesja okna LexDocx wygasła; zapis odrzucono. Otwórz nowy adres z #token=… wypisany przez Hub albo poleceniem „lex-docx-mcp --print-url”.": "The window session has expired; the save was refused. Open the new address with #token=… printed by the Hub or by the command “lex-docx-mcp --print-url”.",
+  "Sesja okna TropWord wygasła; zapis odrzucono. Poproś asystenta AI o ponowne otwarcie dokumentu albo otwórz nowy adres z #token=… (polecenie „tropword --print-url”).": "The TropWord window session has expired; the save was refused. Ask the AI assistant to open the document again, or open a new #token=… address (command “tropword --print-url”).",
   "Nagłówek Host nie wskazuje lokalnego Huba.": "The Host header does not point to the local Hub.",
   "Nagłówek Origin nie wskazuje lokalnego Huba.": "The Origin header does not point to the local Hub.",
   "Uwierzytelnianie wymaga połączenia z adresu lokalnego (loopback).": "Signing in requires a connection from this computer (loopback).",

@@ -1,6 +1,6 @@
 /**
  * Desktop bundle (.mcpb): the lawyer has no terminal, so the editor window has to open, and come back, by itself.
- * After a successful tool call that has something to show, the window is opened when none is connected to the Hub.
+ * After a tool call that has something to show (and after any open_document), the window is opened when none is connected to the Hub.
  */
 import type { HubDescriptor } from '../hub/discovery';
 import { openInBrowser } from '../hub/open-browser';
@@ -34,10 +34,8 @@ export function withDesktopWindow(call: HubToolCaller, {
   resolveHub, countWindows = countHubWindows, launchUrl = requestLaunchUrl, open = openInBrowser, now = Date.now,
 }: DesktopWindowDeps): HubToolCaller {
   let openedAt = -Infinity;
-  return async (tool, args) => {
-    const result = await call(tool, args);
-    const refused = (result as { status?: unknown } | null)?.status === 'rejected';
-    if (refused || !TOOLS_WITH_SOMETHING_TO_SEE.has(tool) || now() - openedAt < REOPEN_AFTER_MS) return result;
+  const show = async (tool: string) => {
+    if (!TOOLS_WITH_SOMETHING_TO_SEE.has(tool) || now() - openedAt < REOPEN_AFTER_MS) return;
     try {
       const hub = await resolveHub();
       if (await countWindows(hub) === 0) {
@@ -45,9 +43,21 @@ export function withDesktopWindow(call: HubToolCaller, {
         open(await launchUrl(hub));
       }
     } catch (error) {
-      // The tool call itself succeeded; a window that did not open must never turn it into a failure.
+      // A window that did not open must never turn the tool call into a failure.
       console.error(`[TropWord] Nie otwarto okna edytora: ${error instanceof Error ? error.message : error}`);
     }
+  };
+  return async (tool, args) => {
+    // open_document opens the window whatever the outcome: after „file not found” (a fresh install with an empty
+    // folder) the window is where the lawyer sees the folder, its files and what to do next.
+    let result: unknown;
+    try {
+      result = await call(tool, args);
+    } catch (error) {
+      if (tool === 'open_document') await show(tool);
+      throw error;
+    }
+    if (tool === 'open_document' || (result as { status?: unknown } | null)?.status !== 'rejected') await show(tool);
     return result;
   };
 }

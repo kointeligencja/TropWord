@@ -113,6 +113,12 @@ export function EmptyWorkspaceView({
           </div>
         </div>
 
+        <p data-testid="empty-next-step" className="text-ui text-heading leading-relaxed">
+          {hasFiles
+            ? t`Następny krok: napisz do asystenta AI „Otwórz ${files[0]!.fileName}” albo wybierz plik z listy poniżej.`
+            : t('Następny krok: skopiuj umowę (.docx) do folderu poniżej albo przeciągnij ją tutaj, a potem napisz do asystenta AI, żeby ją otworzył.')}
+        </p>
+
         {workspaceDir && (
           <div className="px-3 py-2 rounded-ui bg-surface border border-rule text-meta text-muted font-mono truncate" title={workspaceDir}>
             {workspaceDir}

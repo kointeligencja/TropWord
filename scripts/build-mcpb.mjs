@@ -15,12 +15,15 @@ import { build } from 'esbuild';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const MCPB_CLI = '@anthropic-ai/mcpb@2.1.2';
-const stage = path.join(root, 'out', 'mcpb');
+const flag = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined);
+// Tests only: `--stage <dir>` and `--ui <dir>` build elsewhere from a stand-in page, `--no-pack` stops before packing.
+const stage = path.resolve(flag('--stage') ?? path.join(root, 'out', 'mcpb'));
+const ui = path.resolve(flag('--ui') ?? path.join(root, 'dist'));
 const dist = path.join(stage, 'dist');
 // Windows is not listed in the manifest until it has been tested there.
 const outFile = path.join(root, 'out', 'TropWord.mcpb');
 
-if (!fs.existsSync(path.join(root, 'dist', 'index.html'))) {
+if (!fs.existsSync(path.join(ui, 'index.html'))) {
   console.error('[build-mcpb] Brak dist/index.html. Najpierw uruchom „npm run build”.');
   process.exit(1);
 }
@@ -28,9 +31,9 @@ fs.rmSync(stage, { recursive: true, force: true });
 fs.mkdirSync(dist, { recursive: true });
 
 // The editor page, without the server bundles of a normal installation.
-for (const name of fs.readdirSync(path.join(root, 'dist'))) {
+for (const name of fs.readdirSync(ui)) {
   if (name.endsWith('.mjs') || name.endsWith('.map') || name === 'prebuilt.json') continue;
-  fs.cpSync(path.join(root, 'dist', name), path.join(dist, name), { recursive: true });
+  fs.cpSync(path.join(ui, name), path.join(dist, name), { recursive: true });
 }
 
 /**
@@ -69,6 +72,7 @@ for (const [name, entry] of Object.entries(ENTRIES)) {
     platform: 'node',
     format: 'esm',
     target: 'node24',
+    define: { 'process.env.TROPWORD_MCPB': '"1"' },
     // docxodus loads .NET WebAssembly from its own directory; the others are development-only.
     external: ['docxodus', 'docxodus/*', 'vite', 'tsx', 'tsx/*', 'fsevents'],
     plugins: [packageAssets],
@@ -141,6 +145,7 @@ fs.writeFileSync(path.join(stage, 'manifest.json'), `${JSON.stringify({
   compatibility: { platforms: ['darwin'], runtimes: { node: '>=24.0.0' } },
 }, null, 2)}\n`);
 
+if (process.argv.includes('--no-pack')) process.exit(0);
 const packed = spawnSync('npx', ['--yes', MCPB_CLI, 'pack', stage, outFile], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
 if (packed.status !== 0) process.exit(packed.status ?? 1);
 console.log(`[build-mcpb] ${path.relative(root, outFile)}: ${(fs.statSync(outFile).size / 1e6).toFixed(1)} MB`);

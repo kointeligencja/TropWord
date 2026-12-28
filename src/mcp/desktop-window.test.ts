@@ -30,13 +30,19 @@ test('opens the window once, not again while it is connecting or connected, and 
   assert.deepEqual(state.opened, ['http://x/1', 'http://x/2']);
 });
 
-test('reading or a refused call opens nothing', async () => {
+test('reading or a refused proposal opens nothing', async () => {
   const reading = setup();
   await reading.call('inspect_document', {});
   assert.equal(reading.state.opened.length, 0);
   const refused = setup({ status: 'rejected', reason: 'nie' });
-  await refused.call('open_document', {});
+  await refused.call('propose_edit', {});
   assert.equal(refused.state.opened.length, 0);
+});
+
+test('a refused open_document still shows the window, so a fresh install sees its empty folder', async () => {
+  const { state, call } = setup({ status: 'rejected', reason: 'Nie znaleziono pliku' });
+  await call('open_document', {});
+  assert.equal(state.opened.length, 1);
 });
 
 test('a window that cannot be opened never fails the tool call', async () => {

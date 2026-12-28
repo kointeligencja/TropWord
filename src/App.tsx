@@ -177,6 +177,7 @@ export default function App() {
     return Number.isInteger(p) && p > 0 ? p : undefined;
   });
   const [mcpBinPath, setMcpBinPath] = useState<string | undefined>(undefined);
+  const [desktopBundle, setDesktopBundle] = useState(false);
   const [defaultAuthor, setDefaultAuthor] = useState('');
   const [authorConfigured, setAuthorConfigured] = useState(false);
 
@@ -481,7 +482,7 @@ export default function App() {
     });
 
     const onHashChange = () => {
-      if (/#.*token=[a-f0-9]+/i.test(window.location.hash)) {
+      if (/#.*token=/i.test(window.location.hash)) {
         window.location.reload();
       }
     };
@@ -551,6 +552,7 @@ export default function App() {
         setAuthorConfigured(boot.authorConfigured ?? Boolean(boot.author?.trim()));
         if (boot.hubPort) setHubPort(boot.hubPort);
         if (boot.mcpBinPath) setMcpBinPath(boot.mcpBinPath);
+        setDesktopBundle(Boolean(boot.desktopBundle));
         // PR5: the Folio window never reads model.blocks/comments, so it asks for slim models before the first one.
         hubClient.setSlimModel(true);
         setWindowReady(true);
@@ -2601,6 +2603,7 @@ export default function App() {
           defaultAuthor={defaultAuthor}
           hubPort={hubPort}
           mcpBinPath={mcpBinPath}
+          desktopBundle={desktopBundle}
           anchors={snapshot.anchors}
           trackedChanges={snapshot.trackedChanges}
           workMode={model.mode}

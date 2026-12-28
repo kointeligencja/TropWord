@@ -18,7 +18,7 @@ import {
 import { BROWSER_SESSION_TTL_MS, createBrowserSessions } from './src/server/browser-sessions';
 import { attachLiveSync } from './src/server/live-sync';
 import type { ServerRouteContext } from './src/server/routes/route-context';
-import { registerAuthRoutes } from './src/server/routes/auth';
+import { logRefusedExchange, registerAuthRoutes } from './src/server/routes/auth';
 import { registerWorkspaceRoutes } from './src/server/routes/workspace';
 import { registerDocumentRoutes } from './src/server/routes/documents';
 import { registerEditorRoutes } from './src/server/routes/editor';
@@ -129,6 +129,7 @@ export async function createServer({
   }
 
   const app = express();
+  logRefusedExchange(app);
   installApiGuards(app, guards);
   app.use('/api', express.json({ limit: '12mb' }));
 
@@ -340,7 +341,7 @@ export async function startServer(argv = process.argv.slice(2)) {
   console.log(`[TropWord Hub] Listening on http://${urlHost}:${boundPort} (workspace: ${workspace})`);
   const openBrowser = !cli.noOpen && process.env.LEX_NO_OPEN !== '1';
   if (cli.noPrintToken) {
-    console.log('[TropWord Hub] Adres z jednorazowym tokenem nie jest wypisywany do dziennika; nowy adres wypisze „lex-docx-mcp --print-url”.');
+    console.log('[TropWord Hub] Adres z jednorazowym tokenem nie jest wypisywany do dziennika; nowy adres wypisze „tropword --print-url”.');
     if (openBrowser) openInBrowser(launchUrl());
   } else {
     const url = launchUrl();
@@ -357,6 +358,8 @@ export function runHubCli(): void {
   });
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// In TropWord.mcpb this module is part of the one bundled file Node was started with, so the check below would be
+// true and start a second Hub on port 3000; the bundle build defines TROPWORD_MCPB to switch it off.
+if (!process.env.TROPWORD_MCPB && process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   runHubCli();
 }

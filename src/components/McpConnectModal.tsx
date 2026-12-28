@@ -12,6 +12,8 @@ interface McpConnectModalProps {
   defaultAuthor: string;
   hubPort?: number;
   mcpBinPath?: string;
+  /** Inside TropWord.mcpb the connection is already made; there are no snippets to copy. */
+  desktopBundle?: boolean;
   anchors?: SnapshotAnchor[];
   trackedChanges?: TrackedChangeSummary[];
   workMode?: WorkMode;
@@ -293,6 +295,7 @@ export function McpConnectModal({
   defaultAuthor,
   hubPort,
   mcpBinPath,
+  desktopBundle = false,
   anchors,
   trackedChanges,
   workMode,
@@ -456,7 +459,11 @@ export function McpConnectModal({
         )}
 
         <div className="flex-1 overflow-y-auto p-6 space-y-5">
-          {tab === 'runner' ? (
+          {tab === 'config' && desktopBundle ? (
+            <p data-testid="mcp-modal-desktop-bundle" className="text-ui text-heading leading-relaxed">
+              {t('TropWord działa jako dodatek w Claude Desktop, więc nie trzeba niczego kopiować ani konfigurować. Napisz do Claude, który dokument otworzyć. Inne programy (Codex, Claude Code, T3 Code) wymagają instalacji TropWord z repozytorium.')}
+            </p>
+          ) : tab === 'runner' ? (
             <>
               <p className="text-label text-muted leading-relaxed">{t('„Wywołaj narzędzie” wysyła żądanie do lokalnego Huba (')}<code className="font-mono">{t('POST /api/mcp/call')}</code>{t('). Edytor synchronizuje się na bieżąco przez WebSocket.')}</p>
 
