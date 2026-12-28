@@ -126,6 +126,8 @@ test('closing Find with Esc returns the cursor to the contract', async ({ page }
     await page.keyboard.press(`${mod}+f`);
     const dialog = page.getByTestId('find-replace-dialog');
     await expect(dialog).toBeVisible();
+    // Folio focuses its search field a moment after the dialog appears; keys pressed before that would go elsewhere.
+    await expect(dialog.locator('input').first()).toBeFocused();
     await page.keyboard.type('umowa');
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
