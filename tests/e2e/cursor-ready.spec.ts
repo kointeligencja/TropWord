@@ -118,6 +118,42 @@ test('a document with changes to review opens ready for J/K/A/R, not for typing'
   }
 });
 
+test('closing Find with Esc returns the cursor to the contract', async ({ page }) => {
+  const hub = await startHub(['umowa-lo']);
+  try {
+    await open(page, hub, 'umowa-lo.docx', 'UMOWA');
+    await word(page, 'usunięcia wad').click();
+    await page.keyboard.press(`${mod}+f`);
+    const dialog = page.getByTestId('find-replace-dialog');
+    await expect(dialog).toBeVisible();
+    await page.keyboard.type('umowa');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect.poll(() => cursorInContract(page)).toBe(true);
+  } finally {
+    await hub.stop();
+  }
+});
+
+test('sending a new comment in the margin returns the cursor to the contract', async ({ page }) => {
+  const hub = await startHub(['umowa-lo']);
+  try {
+    await open(page, hub, 'umowa-lo.docx', 'UMOWA');
+    await word(page, 'usunięcia wad').dblclick();
+    const addComment = page.locator('button[aria-label="Add comment"]');
+    await expect(addComment).toBeVisible();
+    await addComment.click();
+    const input = page.getByPlaceholder('Dodaj komentarz...');
+    await expect(input).toBeFocused();
+    await input.fill('Uwaga testowa do akapitu.');
+    await input.press('Enter');
+    await expect(page.locator('.docx-comments-sidebar').getByText('Uwaga testowa do akapitu.')).toBeVisible();
+    await expect.poll(() => cursorInContract(page)).toBe(true);
+  } finally {
+    await hub.stop();
+  }
+});
+
 test('an unfinished task survives another passage, tab, panel and document; the cursor returns to the contract', async ({ page }) => {
   const hub = await startHub(['umowa-lo']);
   try {
