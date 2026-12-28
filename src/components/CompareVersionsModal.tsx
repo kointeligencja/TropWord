@@ -6,6 +6,7 @@ import type {
   OpenChangesPolicy,
   WorkspaceFileSummary,
 } from '../core/types';
+import { msg, t, tm } from '../i18n';
 
 export type OpenChangesChoice = Exclude<OpenChangesPolicy, 'refuse'>;
 
@@ -40,18 +41,18 @@ export interface CompareVersionsModalProps {
 }
 
 const OOXML_PART_LABELS: Array<[RegExp, string]> = [
-  [/^word\/document\.xml$/i, 'treść główna'],
-  [/^word\/header\d*\.xml$/i, 'nagłówki'],
-  [/^word\/footer\d*\.xml$/i, 'stopki'],
-  [/^word\/footnotes\.xml$/i, 'przypisy dolne'],
-  [/^word\/endnotes\.xml$/i, 'przypisy końcowe'],
+  [/^word\/document\.xml$/i, msg('treść główna')],
+  [/^word\/header\d*\.xml$/i, msg('nagłówki')],
+  [/^word\/footer\d*\.xml$/i, msg('stopki')],
+  [/^word\/footnotes\.xml$/i, msg('przypisy dolne')],
+  [/^word\/endnotes\.xml$/i, msg('przypisy końcowe')],
 ];
 
 function humanizeOoxmlPart(part: string): string {
   for (const [pattern, label] of OOXML_PART_LABELS) {
-    if (pattern.test(part)) return label;
+    if (pattern.test(part)) return t(label);
   }
-  return 'elementy dokumentu';
+  return t('elementy dokumentu');
 }
 
 /**
@@ -70,20 +71,20 @@ export function formatCompareRefusalReason(refusal: Extract<CompareWorkspaceResu
         humanParts.push(label);
       }
     }
-    const where = humanParts.length > 0 ? ` (rozbieżność w częściach: ${humanParts.join(', ')})` : '';
+    const where = humanParts.length > 0 ? t` (rozbieżność w częściach: ${humanParts.join(', ')})` : '';
     return (
-      `Nie udało się zbudować w pełni odwracalnego porównania tych dwóch plików${where}. ` +
-      'Zwykle dzieje się tak, gdy pliki zawierają otwarte zmiany śledzone albo pochodzą z dwóch różnych dokumentów. ' +
-      'Wybierz „przyjmij je” lub „odrzuć je” dla otwartych zmian i porównaj ponownie, albo upewnij się, że porównujesz dwie wersje tej samej umowy.'
+      t`Nie udało się zbudować w pełni odwracalnego porównania tych dwóch plików${where}. ` +
+      t('Zwykle dzieje się tak, gdy pliki zawierają otwarte zmiany śledzone albo pochodzą z dwóch różnych dokumentów. ') +
+      t('Wybierz „przyjmij je” lub „odrzuć je” dla otwartych zmian i porównaj ponownie, albo upewnij się, że porównujesz dwie wersje tej samej umowy.')
     );
   }
-  return refusal.reason.replace(/\bword\/[a-z0-9_.-]+\.xml\b/gi, (part) => humanizeOoxmlPart(part));
+  return tm(refusal.reason).replace(/\bword\/[a-z0-9_.-]+\.xml\b/gi, (part) => humanizeOoxmlPart(part));
 }
 
 const OPEN_CHANGE_CHOICES: Array<{ value: OpenChangesChoice; label: string }> = [
-  { value: 'accept', label: 'przyjmij je' },
-  { value: 'reject', label: 'odrzuć je' },
-  { value: 'preserve', label: 'zachowaj je jako zmiany' },
+  { value: 'accept', label: msg('przyjmij je') },
+  { value: 'reject', label: msg('odrzuć je') },
+  { value: 'preserve', label: msg('zachowaj je jako zmiany') },
 ];
 
 export function CompareVersionsModal({
@@ -135,12 +136,12 @@ export function CompareVersionsModal({
     (!needsOverwrite || overwrite);
 
   const submitLabel = isComparing
-    ? 'Porównywanie…'
+    ? t('Porównywanie…')
     : showOpenChangesChoices || needsOverwrite
-      ? 'Porównaj ponownie'
+      ? t('Porównaj ponownie')
       : diskCompare
-        ? 'Porównaj z dyskiem'
-        : 'Porównaj wersje';
+        ? t('Porównaj z dyskiem')
+        : t('Porównaj wersje');
 
   return (
     <div
@@ -155,13 +156,13 @@ export function CompareVersionsModal({
           <div className="flex items-center gap-2">
             <GitCompareArrows className="w-4 h-4 text-muted" aria-hidden="true" />
             <h2 id="compare-modal-title" className="text-dialog-title font-medium text-heading">
-              {diskCompare ? 'Porównaj z wersją na dysku (redline)' : 'Porównaj wersje'}
+              {diskCompare ? t('Porównaj z wersją na dysku (redline)') : t('Porównaj wersje')}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Zamknij okno porównania"
+            aria-label={t('Zamknij okno porównania')}
             className="p-2 text-muted hover:text-ink hover:bg-selected rounded-ui transition-colors"
           >
             <X className="w-4 h-4" aria-hidden="true" />
@@ -180,31 +181,26 @@ export function CompareVersionsModal({
               <div className="space-y-3">
                 <div className="p-3 bg-surface border border-rule rounded-ui space-y-1 text-label">
                   <div>
-                    <span className="font-medium text-ink">Wersja A: </span>
+                    <span className="font-medium text-ink">{t('Wersja A:')}{' '}</span>
                     <span className="text-muted">{diskCompare.sessionLabel}</span>
                   </div>
                   <div>
-                    <span className="font-medium text-ink">Wersja B: </span>
+                    <span className="font-medium text-ink">{t('Wersja B:')}{' '}</span>
                     <span className="text-muted">{diskCompare.diskLabel}</span>
                   </div>
                 </div>
                 {expectedOutputName && (
-                  <p className="text-label text-muted">
-                    Plik wynikowy:{' '}
+                  <p className="text-label text-muted">{t('Plik wynikowy:')}{' '}
                     <span className="font-mono text-ink">{expectedOutputName}</span>
                   </p>
                 )}
               </div>
             ) : files.length === 0 || files.length + sentFiles.length < 2 ? (
-              <p className="text-label text-muted">
-                W katalogu roboczym potrzebne są co najmniej dwa oryginalne pliki .docx do porównania.
-              </p>
+              <p className="text-label text-muted">{t('W katalogu roboczym potrzebne są co najmniej dwa oryginalne pliki .docx do porównania.')}</p>
             ) : (
               <div className="space-y-4">
                 <div className="space-y-1.5">
-                  <label htmlFor="compare-left-select" className="block text-label font-medium text-ink">
-                    Wersja A (starsza)
-                  </label>
+                  <label htmlFor="compare-left-select" className="block text-label font-medium text-ink">{t('Wersja A (starsza)')}</label>
                   <select
                     id="compare-left-select"
                     value={left}
@@ -212,14 +208,14 @@ export function CompareVersionsModal({
                     onChange={(e) => onChangeLeft(e.target.value)}
                     className="w-full px-3 py-2 field text-ui"
                   >
-                    <option value="">Wybierz plik…</option>
+                    <option value="">{t('Wybierz plik…')}</option>
                     {files.map((f) => (
                       <option key={f.relativePath} value={f.relativePath}>
                         {f.fileName}
                       </option>
                     ))}
                     {sentFiles.length > 0 && (
-                      <optgroup label="Wersje wysłane (.final / .klient)">
+                      <optgroup label={t('Wersje wysłane (.final / .klient)')}>
                         {sentFiles.map((f) => (
                           <option key={f.relativePath} value={f.relativePath}>
                             {f.fileName}
@@ -231,9 +227,7 @@ export function CompareVersionsModal({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label htmlFor="compare-right-select" className="block text-label font-medium text-ink">
-                    Wersja B (nowsza)
-                  </label>
+                  <label htmlFor="compare-right-select" className="block text-label font-medium text-ink">{t('Wersja B (nowsza)')}</label>
                   <select
                     id="compare-right-select"
                     value={right}
@@ -241,7 +235,7 @@ export function CompareVersionsModal({
                     onChange={(e) => onChangeRight(e.target.value)}
                     className="w-full px-3 py-2 field text-ui"
                   >
-                    <option value="">Wybierz plik…</option>
+                    <option value="">{t('Wybierz plik…')}</option>
                     {files.map((f) => (
                       <option key={f.relativePath} value={f.relativePath}>
                         {f.fileName}
@@ -251,14 +245,11 @@ export function CompareVersionsModal({
                 </div>
 
                 {sameFileSelected && (
-                  <p role="status" data-testid="compare-same-file-hint" className="text-label text-check">
-                    Wersja A i Wersja B wskazują ten sam plik — wybierz dwie różne wersje dokumentu, aby uruchomić porównanie.
-                  </p>
+                  <p role="status" data-testid="compare-same-file-hint" className="text-label text-check">{t('Wersja A i Wersja B wskazują ten sam plik — wybierz dwie różne wersje dokumentu, aby uruchomić porównanie.')}</p>
                 )}
 
                 {expectedOutputName && !sameFileSelected && (
-                  <p className="text-label text-muted">
-                    Plik wynikowy:{' '}
+                  <p className="text-label text-muted">{t('Plik wynikowy:')}{' '}
                     <span className="font-mono text-ink">{expectedOutputName}</span>
                   </p>
                 )}
@@ -271,7 +262,7 @@ export function CompareVersionsModal({
                 className="p-4 bg-surface border border-rule rounded-ui flex items-center gap-2.5 text-label text-ink"
               >
                 <Loader2 className="w-4 h-4 text-muted animate-spin shrink-0" aria-hidden="true" />
-                <span>Trwa porównywanie wersji… Możesz zamknąć to okno i dalej pracować z dokumentem.</span>
+                <span>{t('Trwa porównywanie wersji… Możesz zamknąć to okno i dalej pracować z dokumentem.')}</span>
               </div>
             )}
 
@@ -280,7 +271,7 @@ export function CompareVersionsModal({
                 role="alert"
                 className="p-4 bg-danger-soft border border-danger-strong rounded-ui text-label text-danger"
               >
-                {error}
+                {tm(error)}
               </div>
             )}
 
@@ -297,13 +288,11 @@ export function CompareVersionsModal({
                 {showOpenChangesChoices && (
                   <div className="space-y-3">
                     {/* QA R4 round 3: tracked changes are already the differences; the comparison is for silent ones. */}
-                    <p data-testid="compare-open-changes-hint" className="text-label text-muted">
-                      Zmiany śledzone drugiej strony najwygodniej rozstrzygnąć po otwarciu jej pliku (panel zmian). Porównanie służy do wykrycia zmian wprowadzonych bez śledzenia: wybierz „odrzuć je”, aby zobaczyć tylko takie ciche zmiany, albo „przyjmij je”, aby porównać tekst po ich przyjęciu.
-                    </p>
+                    <p data-testid="compare-open-changes-hint" className="text-label text-muted">{t('Zmiany śledzone drugiej strony najwygodniej rozstrzygnąć po otwarciu jej pliku (panel zmian). Porównanie służy do wykrycia zmian wprowadzonych bez śledzenia: wybierz „odrzuć je”, aby zobaczyć tylko takie ciche zmiany, albo „przyjmij je”, aby porównać tekst po ich przyjęciu.')}</p>
                     {hasLeftOpenChanges && (
                       <fieldset className="p-3.5 border border-edge rounded-ui space-y-2 text-label">
                         <legend className="px-1 font-medium text-ink">
-                          {`Wersja A (${leftFileName}) — otwarte zmiany:`}
+                          {t`Wersja A (${leftFileName}) — otwarte zmiany:`}
                         </legend>
                         {OPEN_CHANGE_CHOICES.map((choice) => (
                           <label key={choice.value} className="flex items-center gap-2 cursor-pointer text-ink">
@@ -316,7 +305,7 @@ export function CompareVersionsModal({
                               onChange={() => onChangeLeftPolicy(choice.value)}
                               className="accent-primary"
                             />
-                            <span>{choice.label}</span>
+                            <span>{t(choice.label)}</span>
                           </label>
                         ))}
                       </fieldset>
@@ -325,7 +314,7 @@ export function CompareVersionsModal({
                     {hasRightOpenChanges && (
                       <fieldset className="p-3.5 border border-edge rounded-ui space-y-2 text-label">
                         <legend className="px-1 font-medium text-ink">
-                          {`Wersja B (${rightFileName}) — otwarte zmiany:`}
+                          {t`Wersja B (${rightFileName}) — otwarte zmiany:`}
                         </legend>
                         {OPEN_CHANGE_CHOICES.map((choice) => (
                           <label key={choice.value} className="flex items-center gap-2 cursor-pointer text-ink">
@@ -338,7 +327,7 @@ export function CompareVersionsModal({
                               onChange={() => onChangeRightPolicy(choice.value)}
                               className="accent-primary"
                             />
-                            <span>{choice.label}</span>
+                            <span>{t(choice.label)}</span>
                           </label>
                         ))}
                       </fieldset>
@@ -355,7 +344,7 @@ export function CompareVersionsModal({
                       onChange={(e) => onChangeOverwrite(e.target.checked)}
                       className="mt-0.5 accent-primary"
                     />
-                    <span>{`Nadpisz istniejący plik ${refusal.outputFileName ?? expectedOutputName}`}</span>
+                    <span>{t`Nadpisz istniejący plik ${refusal.outputFileName ?? expectedOutputName}`}</span>
                   </label>
                 )}
               </div>
@@ -366,22 +355,21 @@ export function CompareVersionsModal({
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-medium text-confirm flex items-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4 text-confirm" aria-hidden="true" />
-                    <span>{`Zapisano: ${result.outputFileName}`}</span>
+                    <span>{t`Zapisano: ${result.outputFileName}`}</span>
                   </span>
                   <span className="font-mono text-confirm tabular-nums">
-                    {(result.sizeBytes / 1024).toFixed(1)} KB
-                  </span>
+                    {(result.sizeBytes / 1024).toFixed(1)}{' '}{t('KB')}</span>
                 </div>
 
                 <div className="text-confirm space-y-1">
                   {result.report.summary.map((sentence) => (
-                    <p key={sentence}>{sentence}</p>
+                    <p key={sentence}>{tm(sentence)}</p>
                   ))}
                 </div>
 
                 <div className="pt-1 flex flex-wrap items-center gap-2">
                   {result.report.previewUnavailable && (
-                    <p role="status" data-testid="redline-preview-unavailable" className="w-full text-label text-check">{result.report.previewUnavailable}</p>
+                    <p role="status" data-testid="redline-preview-unavailable" className="w-full text-label text-check">{tm(result.report.previewUnavailable)}</p>
                   )}
                   {onOpenRedlinePreview && !result.report.previewUnavailable && (
                     <button
@@ -392,7 +380,7 @@ export function CompareVersionsModal({
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 text-label font-medium text-on-primary bg-confirm hover:bg-primary rounded-ui transition-colors disabled:opacity-50"
                     >
                       <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>{isOpeningRedline ? 'Otwieranie podglądu…' : 'Otwórz podgląd w oknie'}</span>
+                      <span>{isOpeningRedline ? t('Otwieranie podglądu…') : t('Otwórz podgląd w oknie')}</span>
                     </button>
                   )}
                   <a
@@ -405,7 +393,7 @@ export function CompareVersionsModal({
                     }`}
                   >
                     <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>{`Pobierz ${result.outputFileName}`}</span>
+                    <span>{t`Pobierz ${result.outputFileName}`}</span>
                   </a>
                 </div>
               </div>
@@ -417,9 +405,7 @@ export function CompareVersionsModal({
               type="button"
               onClick={onClose}
               className="px-4 py-2 text-label font-medium text-ink hover:bg-selected rounded-ui transition-colors"
-            >
-              Zamknij
-            </button>
+            >{t('Zamknij')}</button>
             <button
               type="submit"
               disabled={!canSubmit}

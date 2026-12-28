@@ -22,6 +22,7 @@ import type {
   WorkMode,
   WorkspaceFileSummary,
 } from '../core/types';
+import { msg, t } from '../i18n';
 
 /**
  * PR4: the stamp of a `doc:state` (WebSocket envelope or HTTP answer carrying model/snapshot/audit).
@@ -46,11 +47,10 @@ export interface ActiveSessionPayload extends StateStamp {
  * with no sessions). Shown instead of the hub's raw "Nie znaleziono otwartego dokumentu o ID …".
  */
 export const HUB_SESSION_LOST_MESSAGE =
-  'Hub TropWord nie ma już otwartej sesji tego dokumentu (najczęściej po restarcie Huba), więc poprawki z okna nie '
-  + 'zostały zapisane. Pobierz swoją wersję z okna (.docx), a potem otwórz dokument ponownie.';
+  msg('Hub TropWord nie ma już otwartej sesji tego dokumentu (najczęściej po restarcie Huba), więc poprawki z okna nie zostały zapisane. Pobierz swoją wersję z okna (.docx), a potem otwórz dokument ponownie.');
 
 /** QA P1-2: the window recovered the document's session (checkpoint .asystent.docx) after the hub restarted. */
-export const HUB_SESSION_RESTORED_MESSAGE = 'Połączono ponownie po restarcie Huba i przywrócono sesję dokumentu.';
+export const HUB_SESSION_RESTORED_MESSAGE = msg('Połączono ponownie po restarcie Huba i przywrócono sesję dokumentu.');
 
 /** QA P1-2: a hub error text for the lawyer: the raw "document not open" refusal becomes HUB_SESSION_LOST_MESSAGE. */
 export function hubErrorText(error: unknown): string {
@@ -97,6 +97,8 @@ export interface BootstrapInfo {
   workspaceDir: string;
   hubPort?: number;
   mcpBinPath?: string;
+  /** True inside TropWord.mcpb, where there is no bin/ path to configure other programs with. */
+  desktopBundle?: boolean;
 }
 
 export interface HubWsEvent extends StateStamp {
@@ -114,7 +116,21 @@ export type EditorSaveOutcome =
   | { status: 'stale' | 'rejected'; docRevision: number; reason: string };
 
 export const SESSION_LOST_MESSAGE =
-  'Hub został uruchomiony ponownie i nie rozpoznaje tej karty (sesja przeglądarki wygasła). Otwórz nowy adres z #token=… wypisany przez Hub albo poleceniem „lex-docx-mcp --print-url”.';
+  msg('Hub został uruchomiony ponownie i nie rozpoznaje tej karty (sesja przeglądarki wygasła). Poproś asystenta AI o ponowne otwarcie dokumentu albo otwórz nowy adres z #token=… (polecenie „tropword --print-url”).');
+
+/** Why the window could not sign in. `no-token`: the address carried none and there is no session cookie. */
+export type SignInFailure = 'no-token' | 'malformed' | 'used' | 'expired' | 'unknown' | 'refused';
+
+export const SIGN_IN_REASONS: Record<SignInFailure, string> = {
+  'no-token': msg('Ten adres nie zawiera jednorazowego klucza (#token=…), a ta przeglądarka nie ma jeszcze sesji.'),
+  malformed: msg('Klucz w adresie (#token=…) jest pusty albo niepełny. Najpewniej adres nie skopiował się w całości.'),
+  used: msg('Ten adres został już raz użyty. Każdy adres działa tylko raz.'),
+  expired: msg('Ten adres stracił ważność. Adres działa przez 10 minut.'),
+  unknown: msg('Program nie zna tego klucza. Najpewniej adres pochodzi sprzed ponownego uruchomienia albo z innego okna programu.'),
+  refused: msg('Program odrzucił logowanie z tej przeglądarki (niezgodny adres strony). Otwórz adres w zwykłej przeglądarce.'),
+};
+
+export const SIGN_IN_NEXT_STEP = msg('Co zrobić: poproś asystenta AI o ponowne otwarcie dokumentu (z dodatkiem w Claude Desktop okno otworzy się samo). Przy uruchamianiu z terminala nowy adres wypisze polecenie „tropword --print-url”.');
 
 interface RevisionResponse extends StateStamp {
   decisionMessage: string;
@@ -149,33 +165,41 @@ class HubApiClient {
 
   async initSession(): Promise<BootstrapInfo> {
     // PRD §5: If opened with #token=... from CLI, exchange it for HttpOnly cookie and strip URL hash immediately
-    const hash = window.location.hash;
-    const match = hash.match(/token=([a-f0-9]+)/i);
+    const match = window.location.hash.match(/[#&]token=([^&]*)/i);
+    let failure: SignInFailure | 'server' = 'no-token';
     if (match) {
       const urlToken = match[1];
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
-      const res = await fetch('/api/auth/exchange', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ token: urlToken }),
-      });
-      if (res.ok) {
-        const data = (await res.json()) as BootstrapInfo;
-        this.token = data.token;
-        this.connectWebSocket();
-        return data;
+      failure = 'malformed';
+      if (/^[a-f0-9]{64}$/i.test(urlToken)) {
+        const res = await fetch('/api/auth/exchange', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ token: urlToken }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as BootstrapInfo;
+          this.token = data.token;
+          this.connectWebSocket();
+          return data;
+        }
+        const body = (await res.json().catch(() => ({}))) as { reason?: string };
+        // Any other status is a fault of the program, not of the key: keep the general message.
+        if (res.status === 403) failure = 'refused';
+        else if (res.status === 401) failure = body.reason === 'used' || body.reason === 'expired' ? body.reason : 'unknown';
+        else failure = 'server';
       }
+      console.warn(`[TropWord] Logowanie z adresu nieudane: ${failure}.`); // never the token itself
     }
 
+    // A browser that already has a session stays signed in even when the link in the address was no good.
     const res = await fetch('/api/auth/bootstrap', { method: 'POST', credentials: 'same-origin' });
     if (!res.ok) {
-      // Without a valid session cookie the hub answers 401: the page must be opened from the one-time
-      // URL (with #token=…) that the hub prints on start.
       throw new Error(
-        res.status === 401
-          ? 'Brak sesji z lokalnym Hubem MCP. Otwórz adres wypisany przez Hub przy starcie (z fragmentem #token=…) albo wypisz nowy poleceniem „lex-docx-mcp --print-url”.'
-          : 'Nie udało się nawiązać bezpiecznej sesji z lokalnym Hubem MCP.'
+        failure !== 'server' && (res.status === 401 || failure !== 'no-token')
+          ? `${t(SIGN_IN_REASONS[failure])} ${t(SIGN_IN_NEXT_STEP)}`
+          : t('Nie udało się nawiązać bezpiecznej sesji z lokalnym Hubem MCP.')
       );
     }
     const data = (await res.json()) as BootstrapInfo;
@@ -393,7 +417,7 @@ class HubApiClient {
     const res = await this.authedFetch(`/api/documents/${encodeURIComponent(docId)}/working-copy`);
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      throw new Error(hubErrorText(data.error) || 'Nie udało się pobrać kopii roboczej z Hubu.');
+      throw new Error(hubErrorText(data.error) || t('Nie udało się pobrać kopii roboczej z Hubu.'));
     }
     const savedFrom = res.headers.get('X-LexDocx-Saved-From') ?? undefined;
     return { bytes: await res.arrayBuffer(), docRevision: Number(res.headers.get('X-LexDocx-Doc-Revision')), savedFrom };
@@ -402,7 +426,7 @@ class HubApiClient {
   async paraIdMap(docId: string): Promise<{ docRevision: number; paraIds: Record<string, string> }> {
     const res = await this.authedFetch(`/api/documents/${encodeURIComponent(docId)}/para-ids`);
     const data = await res.json();
-    if (!res.ok) throw new Error(hubErrorText(data.error) || 'Nie udało się odczytać akapitów dokumentu.');
+    if (!res.ok) throw new Error(hubErrorText(data.error) || t('Nie udało się odczytać akapitów dokumentu.'));
     return data;
   }
 
@@ -418,10 +442,10 @@ class HubApiClient {
       return {
         status: 'rejected',
         docRevision: Number.isFinite(Number(data.docRevision)) ? Number(data.docRevision) : baseRevision,
-        reason: String(hubErrorText(data.error) || 'Nie udało się zapisać poprawek z okna.'),
+        reason: String(hubErrorText(data.error) || t('Nie udało się zapisać poprawek z okna.')),
       };
     }
-    if (!res.ok) throw new Error(hubErrorText(data.error) || 'Nie udało się zapisać poprawek z okna.');
+    if (!res.ok) throw new Error(hubErrorText(data.error) || t('Nie udało się zapisać poprawek z okna.'));
     return data as EditorSaveOutcome;
   }
 
@@ -452,7 +476,7 @@ class HubApiClient {
       headers: this.headers(),
       credentials: 'same-origin',
     });
-    if (!res.ok) throw new Error('Nie udało się pobrać aktywnego dokumentu.');
+    if (!res.ok) throw new Error(t('Nie udało się pobrać aktywnego dokumentu.'));
     const data = (await res.json()) as { active: ActiveSessionPayload | null; hubEpoch?: string };
     const hubEpoch = typeof data.hubEpoch === 'string' ? data.hubEpoch : data.active?.hubEpoch;
     return { active: data.active ?? null, ...(hubEpoch ? { hubEpoch } : {}) };
@@ -470,7 +494,7 @@ class HubApiClient {
       headers: this.headers(),
       credentials: 'same-origin',
     });
-    if (!res.ok) throw new Error('Nie udało się wczytać listy dokumentów.');
+    if (!res.ok) throw new Error(t('Nie udało się wczytać listy dokumentów.'));
     return res.json();
   }
 
@@ -482,7 +506,7 @@ class HubApiClient {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(hubErrorText(data.error) || 'Nie udało się otworzyć podglądu porównania.');
+      throw new Error(hubErrorText(data.error) || t('Nie udało się otworzyć podglądu porównania.'));
     }
     return data as RedlinePreviewData;
   }
@@ -495,7 +519,7 @@ class HubApiClient {
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      throw new Error(hubErrorText(data.error) || 'Nie udało się wczytać pliku porównania.');
+      throw new Error(hubErrorText(data.error) || t('Nie udało się wczytać pliku porównania.'));
     }
     return res.arrayBuffer();
   }
@@ -508,7 +532,7 @@ class HubApiClient {
       body: JSON.stringify({ filePath, mode }),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(hubErrorText(data.error) || 'Błąd otwierania dokumentu.');
+    if (!res.ok) throw new Error(hubErrorText(data.error) || t('Błąd otwierania dokumentu.'));
     return data;
   }
 
@@ -523,7 +547,7 @@ class HubApiClient {
       body: JSON.stringify(input),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(hubErrorText(data.error) || 'Nie udało się utworzyć nowego dokumentu.');
+    if (!res.ok) throw new Error(hubErrorText(data.error) || t('Nie udało się utworzyć nowego dokumentu.'));
     return data as ActiveSessionPayload;
   }
 
@@ -541,8 +565,8 @@ class HubApiClient {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       const fallback = res.status === 413
-        ? 'Plik przekracza maksymalny rozmiar 25 MB i nie został zapisany.'
-        : 'Nie udało się wgrać pliku .docx.';
+        ? t('Plik przekracza maksymalny rozmiar 25 MB i nie został zapisany.')
+        : t('Nie udało się wgrać pliku .docx.');
       throw new Error(hubErrorText(data.error) || fallback);
     }
     return data;
@@ -557,7 +581,7 @@ class HubApiClient {
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      throw new Error(hubErrorText(data.error) || 'Błąd zmiany trybu pracy.');
+      throw new Error(hubErrorText(data.error) || t('Błąd zmiany trybu pracy.'));
     }
   }
 
@@ -575,7 +599,7 @@ class HubApiClient {
       }
     );
     const data = await res.json();
-    if (!res.ok) throw new Error(hubErrorText(data.error) || 'Nie udało się przetworzyć zmiany.');
+    if (!res.ok) throw new Error(hubErrorText(data.error) || t('Nie udało się przetworzyć zmiany.'));
     return data;
   }
 
@@ -599,7 +623,7 @@ class HubApiClient {
       body: JSON.stringify({ changeIds }),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(hubErrorText(data.error) || 'Nie udało się przyjąć zmian Asystenta.');
+    if (!res.ok) throw new Error(hubErrorText(data.error) || t('Nie udało się przyjąć zmian Asystenta.'));
     return data;
   }
 
@@ -614,7 +638,7 @@ class HubApiClient {
       body: JSON.stringify({ onlyAuthor }),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(hubErrorText(data.error) || 'Nie udało się przyjąć wszystkich zmian.');
+    if (!res.ok) throw new Error(hubErrorText(data.error) || t('Nie udało się przyjąć wszystkich zmian.'));
     return data;
   }
 
@@ -629,7 +653,7 @@ class HubApiClient {
       body: JSON.stringify({ onlyAuthor }),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(hubErrorText(data.error) || 'Błąd obsługi zmiany.');
+    if (!res.ok) throw new Error(hubErrorText(data.error) || t('Błąd obsługi zmiany.'));
     return data;
   }
 
@@ -644,7 +668,7 @@ class HubApiClient {
       { method: 'POST', headers: this.headers({ 'Content-Type': 'application/json' }), credentials: 'same-origin', body: JSON.stringify({ confirm }) }
     );
     const data = await res.json();
-    if (!res.ok) throw new Error(hubErrorText(data.error) || 'Nie udało się usunąć wątku komentarzy.');
+    if (!res.ok) throw new Error(hubErrorText(data.error) || t('Nie udało się usunąć wątku komentarzy.'));
     return data;
   }
 
@@ -659,7 +683,7 @@ class HubApiClient {
       { method: 'POST', headers: this.headers({ 'Content-Type': 'application/json' }), credentials: 'same-origin', body: JSON.stringify({ internal }) }
     );
     const data = await res.json();
-    if (!res.ok) throw new Error(hubErrorText(data.error) || 'Nie udało się oznaczyć komentarza.');
+    if (!res.ok) throw new Error(hubErrorText(data.error) || t('Nie udało się oznaczyć komentarza.'));
     return data;
   }
 
@@ -685,7 +709,7 @@ class HubApiClient {
       body: JSON.stringify({ alias, treatAsOwn }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(hubErrorText(data.error) || 'Nie udało się zapisać decyzji o aliasie autora.');
+    if (!res.ok) throw new Error(hubErrorText(data.error) || t('Nie udało się zapisać decyzji o aliasie autora.'));
     return data;
   }
 
@@ -704,7 +728,7 @@ class HubApiClient {
       }
     );
     const data = await res.json();
-    if (!res.ok) throw new Error(hubErrorText(data.error) || 'Nie udało się zaktualizować wątku.');
+    if (!res.ok) throw new Error(hubErrorText(data.error) || t('Nie udało się zaktualizować wątku.'));
     return data;
   }
 
@@ -715,7 +739,7 @@ class HubApiClient {
       credentials: 'same-origin',
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(hubErrorText(data.error) || 'Nie udało się przywrócić oryginału.');
+    if (!res.ok) throw new Error(hubErrorText(data.error) || t('Nie udało się przywrócić oryginału.'));
     return data;
   }
 
@@ -728,7 +752,7 @@ class HubApiClient {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const err = new Error(hubErrorText(data.error) || 'Nie udało się przeładować dokumentu z dysku.') as Error & { code?: string };
+      const err = new Error(hubErrorText(data.error) || t('Nie udało się przeładować dokumentu z dysku.')) as Error & { code?: string };
       if (typeof data.code === 'string') err.code = data.code;
       throw err;
     }
@@ -747,7 +771,7 @@ class HubApiClient {
       body: JSON.stringify(args),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(hubErrorText(data.error) || 'Błąd ręcznej edycji.');
+    if (!res.ok) throw new Error(hubErrorText(data.error) || t('Błąd ręcznej edycji.'));
     return data;
   }
 
@@ -762,7 +786,7 @@ class HubApiClient {
       body: JSON.stringify({ tool, args }),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(hubErrorText(data.error) || 'Błąd wywołania narzędzia MCP.');
+    if (!res.ok) throw new Error(hubErrorText(data.error) || t('Błąd wywołania narzędzia MCP.'));
     return data;
   }
 
@@ -780,7 +804,7 @@ class HubApiClient {
     });
     const data = await res.json();
     if (!res.ok) {
-      const err = new Error(hubErrorText(data.error) || 'Błąd eksportu dokumentu.') as Error & {
+      const err = new Error(hubErrorText(data.error) || t('Błąd eksportu dokumentu.')) as Error & {
         code?: string;
         outputFileName?: string;
       };
@@ -800,7 +824,7 @@ class HubApiClient {
       credentials: 'same-origin',
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(hubErrorText(data.error) || 'Nie udało się sprawdzić, czy eksport jest możliwy.');
+    if (!res.ok) throw new Error(hubErrorText(data.error) || t('Nie udało się sprawdzić, czy eksport jest możliwy.'));
     return data;
   }
 
@@ -819,7 +843,7 @@ class HubApiClient {
     if (data && typeof data.ok === 'boolean') {
       return data as ExportPdfResult;
     }
-    throw new Error(hubErrorText(data?.error) || 'Nie udało się zapisać pliku PDF.');
+    throw new Error(hubErrorText(data?.error) || t('Nie udało się zapisać pliku PDF.'));
   }
 
   /** R6b: compares two original workspace .docx files and saves `<stem of right>.redline.docx`. */
@@ -833,7 +857,7 @@ class HubApiClient {
     if (data && typeof data.ok === 'boolean') {
       return data as CompareWorkspaceResult;
     }
-    throw new Error(hubErrorText(data?.error) || 'Nie udało się porównać wersji dokumentów.');
+    throw new Error(hubErrorText(data?.error) || t('Nie udało się porównać wersji dokumentów.'));
   }
 
   /** R-WC3 (G2): compares the live session (or live window bytes) against the externally modified file on disk (redline). */
@@ -864,7 +888,7 @@ class HubApiClient {
     if (data && typeof data.ok === 'boolean') {
       return data as CompareWorkspaceResult;
     }
-    throw new Error(hubErrorText(data?.error) || 'Nie udało się porównać sesji z wersją na dysku.');
+    throw new Error(hubErrorText(data?.error) || t('Nie udało się porównać sesji z wersją na dysku.'));
   }
 
   /** R-WC3 (G1 / G2): saves the live session (or live window bytes) as a new standalone `.docx` copy without modifying disk files. */
@@ -879,7 +903,7 @@ class HubApiClient {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(hubErrorText(data.error) || 'Nie udało się zapisać kopii sesji.');
+      throw new Error(hubErrorText(data.error) || t('Nie udało się zapisać kopii sesji.'));
     }
     return data as SaveCopyResult & { logs?: SessionLogEntry[] };
   }
@@ -899,7 +923,7 @@ class HubApiClient {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(hubErrorText(data.error) || 'Nie udało się dodać zadania dla Asystenta.');
+      throw new Error(hubErrorText(data.error) || t('Nie udało się dodać zadania dla Asystenta.'));
     }
     return data as { task: LawyerInstructionView; lawyerInstructions: LawyerInstructionView[]; logs?: SessionLogEntry[] };
   }
@@ -925,7 +949,7 @@ class HubApiClient {
     );
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const err = new Error(hubErrorText(data.error) || 'Nie udało się zaktualizować zadania dla Asystenta.') as Error & {
+      const err = new Error(hubErrorText(data.error) || t('Nie udało się zaktualizować zadania dla Asystenta.')) as Error & {
         status?: number;
         code?: string;
       };
@@ -947,7 +971,7 @@ class HubApiClient {
     );
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(hubErrorText(data.error) || 'Nie udało się usunąć zadania dla Asystenta.');
+      throw new Error(hubErrorText(data.error) || t('Nie udało się usunąć zadania dla Asystenta.'));
     }
     return data as { removedId: string; lawyerInstructions: LawyerInstructionView[]; logs?: SessionLogEntry[] };
   }
@@ -967,7 +991,7 @@ class HubApiClient {
     );
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(hubErrorText(data.error) || 'Nie udało się przywrócić usuniętego zadania.');
+      throw new Error(hubErrorText(data.error) || t('Nie udało się przywrócić usuniętego zadania.'));
     }
     return data as { task: LawyerInstructionView; lawyerInstructions: LawyerInstructionView[]; logs?: SessionLogEntry[] };
   }
@@ -983,7 +1007,7 @@ class HubApiClient {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(hubErrorText(data.error) || 'Nie udało się usunąć zrobionych zadań.');
+      throw new Error(hubErrorText(data.error) || t('Nie udało się usunąć zrobionych zadań.'));
     }
     return data as { removedCount: number; lawyerInstructions: LawyerInstructionView[]; logs?: SessionLogEntry[] };
   }
@@ -1028,7 +1052,7 @@ class HubApiClient {
     const res = await this.authedFetch('/api/instructions/t3-target', { method: 'DELETE' });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(hubErrorText(data.error) || 'Nie udało się odłączyć wątku T3 Code.');
+      throw new Error(hubErrorText(data.error) || t('Nie udało się odłączyć wątku T3 Code.'));
     }
     return {
       removed: data.removed === true,
@@ -1059,7 +1083,7 @@ class HubApiClient {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(hubErrorText(data.error) || 'Nie udało się wysłać zadań do Asystenta.');
+      throw new Error(hubErrorText(data.error) || t('Nie udało się wysłać zadań do Asystenta.'));
     }
     return data as {
       dispatchSeq: number;

@@ -30,6 +30,7 @@ import {
   pasteExceedsInstructionLimit,
 } from '../../core/lawyer-tasks';
 import { humanLocationLabel, useAnchorLabeler } from '../para-label';
+import { t } from '../../i18n';
 
 export interface TaskComposerTarget {
   stableIds: string[];
@@ -77,12 +78,12 @@ export interface LawyerTasksSectionProps {
 
 function statusPillProps(status: LawyerInstructionView['status']): { label: string; className: string } {
   if (status === 'proposed') {
-    return { label: 'Zaproponowane', className: 'bg-check-soft text-check border border-check-strong/60' };
+    return { label: t('Zaproponowane'), className: 'bg-check-soft text-check border border-check-strong/60' };
   }
   if (status === 'done') {
-    return { label: 'Zrobione', className: 'bg-confirm-soft text-confirm border border-confirm-strong/60' };
+    return { label: t('Zrobione'), className: 'bg-confirm-soft text-confirm border border-confirm-strong/60' };
   }
-  return { label: 'Otwarte', className: 'bg-task-soft text-task border border-task/25' };
+  return { label: t('Otwarte'), className: 'bg-task-soft text-task border border-task/25' };
 }
 
 export function LawyerTasksSection({
@@ -165,14 +166,14 @@ export function LawyerTasksSection({
   const hasListener = assistantListenerCount > 0 || t3ThreadBound || claudeHookConnected;
   const listenerLabel =
     t3ThreadBound && claudeHookConnected
-      ? 'Połączono z T3 Code i Claude Code'
+      ? t('Połączono z T3 Code i Claude Code')
       : t3ThreadBound
-        ? 'Połączono z T3 Code'
+        ? t('Połączono z T3 Code')
         : claudeHookConnected
-          ? 'Połączono z Claude Code'
+          ? t('Połączono z Claude Code')
           : hasListener
-            ? 'Asystent nasłuchuje'
-            : 'Brak nasłuchu w czacie';
+            ? t('Asystent nasłuchuje')
+            : t('Brak nasłuchu w czacie');
 
   const listenerBar = (
     <div
@@ -186,14 +187,14 @@ export function LawyerTasksSection({
         data-claude-hook={claudeHookConnected ? 'true' : 'false'}
         title={
           t3ThreadBound && claudeHookConnected
-            ? 'Podpięto rozmowę T3 Code (t3 thread send) i hook Stop Claude Code (tropword --claude-stop-hook). Czat pozostaje wolny, a kliknięcie „Wyślij” automatycznie wybudzi Asystenta.'
+            ? t('Podpięto rozmowę T3 Code (t3 thread send) i hook Stop Claude Code (tropword --claude-stop-hook). Czat pozostaje wolny, a kliknięcie „Wyślij” automatycznie wybudzi Asystenta.')
             : t3ThreadBound
-              ? 'Podpięto rozmowę T3 Code (t3 thread send). Czat pozostaje wolny bez przycisku Stop, a kliknięcie „Wyślij” automatycznie rozpocznie nową turę Asystenta.'
+              ? t('Podpięto rozmowę T3 Code (t3 thread send). Czat pozostaje wolny bez przycisku Stop, a kliknięcie „Wyślij” automatycznie rozpocznie nową turę Asystenta.')
               : claudeHookConnected
-                ? 'Podpięto hook Stop Claude Code (tropword --claude-stop-hook). Czat pozostaje wolny, a kliknięcie „Wyślij” automatycznie wybudzi Asystenta.'
+                ? t('Podpięto hook Stop Claude Code (tropword --claude-stop-hook). Czat pozostaje wolny, a kliknięcie „Wyślij” automatycznie wybudzi Asystenta.')
                 : hasListener
-                  ? 'Asystent AI nasłuchuje na Twoje zadania (tropword --wait-for-tasks). Kliknij „Wyślij do Asystenta” lub naciśnij ⌘⇧↵.'
-                  : 'Żaden czat nie jest podpięty. W T3 Code poproś o „podepnij rozmowę” (tropword --bind-t3), w Claude Code użyj hooka Stop (tropword --claude-stop-hook), w innym narzędziu „Kopiuj dla Asystenta” albo tropword --wait-for-tasks.'
+                  ? t('Asystent AI nasłuchuje na Twoje zadania (tropword --wait-for-tasks). Kliknij „Wyślij do Asystenta” lub naciśnij ⌘⇧↵.')
+                  : t('Żaden czat nie jest podpięty. W T3 Code poproś o „podepnij rozmowę” (tropword --bind-t3), w Claude Code użyj hooka Stop (tropword --claude-stop-hook), w innym narzędziu „Kopiuj dla Asystenta” albo tropword --wait-for-tasks.')
         }
         className="inline-flex items-center gap-1.5 min-w-0"
       >
@@ -216,7 +217,7 @@ export function LawyerTasksSection({
               onChange={(e) => onToggleAutoSend(e.target.checked)}
               className="rounded border-edge"
             />
-            <span>Wysyłaj od razu</span>
+            <span>{t('Wysyłaj od razu')}</span>
           </label>
         )}
         {t3ThreadBound && onUnbindT3Thread && (
@@ -224,11 +225,9 @@ export function LawyerTasksSection({
             type="button"
             data-testid="lawyer-tasks-unbind-t3"
             onClick={() => void onUnbindT3Thread()}
-            title="Odłącz podpiętą rozmowę T3 Code"
+            title={t('Odłącz podpiętą rozmowę T3 Code')}
             className="text-[11px] text-muted hover:text-danger transition-colors shrink-0"
-          >
-            Odłącz
-          </button>
+          >{t('Odłącz')}</button>
         )}
       </div>
     </div>
@@ -254,7 +253,7 @@ export function LawyerTasksSection({
   };
 
   const cancelComposer = () => {
-    if (draft.trim().length > 80 && !window.confirm('Odrzucić wpisaną treść zadania dla Asystenta?')) {
+    if (draft.trim().length > 80 && !window.confirm(t('Odrzucić wpisaną treść zadania dla Asystenta?'))) {
       return;
     }
     setDraft('');
@@ -306,7 +305,7 @@ export function LawyerTasksSection({
     const isBusy = busyId === task.id;
     const placeLabel = task.anchorId
       ? humanLocationLabel(task.locationLabel, task.anchorId, anchorLabel)
-      : task.locationLabel || 'Dokument';
+      : task.locationLabel || t('Dokument');
     const linkedChangeId = task.linkedChangeIds?.[0];
     const linkedCommentId = task.linkedCommentIds?.[0];
 
@@ -332,7 +331,7 @@ export function LawyerTasksSection({
               type="button"
               data-testid="task-jump-btn"
               onClick={() => onJumpToTask(task)}
-              title="Przejdź do miejsca w dokumencie"
+              title={t('Przejdź do miejsca w dokumencie')}
               className="text-meta font-medium text-heading hover:underline truncate text-left min-w-0"
             >
               {placeLabel}
@@ -350,13 +349,13 @@ export function LawyerTasksSection({
           >
             <div className="flex items-start gap-1.5">
               <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" aria-hidden="true" />
-              <span>Treść tego fragmentu zmieniła się od czasu przypięcia.</span>
+              <span>{t('Treść tego fragmentu zmieniła się od czasu przypięcia.')}</span>
             </div>
             <button
               type="button"
               data-testid="task-repin-btn"
               disabled={!hasCurrentSelection || isBusy}
-              title="Zaznacz aktualny fragment w dokumencie i kliknij, aby odświeżyć przypięcie"
+              title={t('Zaznacz aktualny fragment w dokumencie i kliknij, aby odświeżyć przypięcie')}
               onClick={() => {
                 setBusyId(task.id);
                 void onRepinTask(task).finally(() => setBusyId(null));
@@ -364,7 +363,7 @@ export function LawyerTasksSection({
               className="inline-flex items-center gap-1 px-2 py-0.5 rounded-ui bg-paper text-ink border border-check-strong/60 hover:bg-surface text-[11px] font-medium transition-colors"
             >
               <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
-              <span>Przypnij do zaznaczenia</span>
+              <span>{t('Przypnij do zaznaczenia')}</span>
             </button>
           </div>
         )}
@@ -376,7 +375,7 @@ export function LawyerTasksSection({
           >
             <div className="flex items-start gap-1.5">
               <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" aria-hidden="true" />
-              <span>Akapit zniknął z dokumentu.</span>
+              <span>{t('Akapit zniknął z dokumentu.')}</span>
             </div>
             <button
               type="button"
@@ -389,7 +388,7 @@ export function LawyerTasksSection({
               className="inline-flex items-center gap-1 px-2 py-0.5 rounded-ui bg-paper text-ink border border-danger-strong/60 hover:bg-surface text-[11px] font-medium transition-colors"
             >
               <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
-              <span>Przypnij do zaznaczenia</span>
+              <span>{t('Przypnij do zaznaczenia')}</span>
             </button>
           </div>
         )}
@@ -463,18 +462,14 @@ export function LawyerTasksSection({
                   type="button"
                   onClick={closeEdit}
                   className="px-2 py-1 text-[11px] font-medium action-secondary"
-                >
-                  Anuluj
-                </button>
+                >{t('Anuluj')}</button>
                 <button
                   type="button"
                   data-testid="task-edit-save"
                   disabled={isBusy || !editDraft.trim()}
                   onClick={() => void submitEdit(task)}
                   className="px-2 py-1 text-[11px] font-medium action-primary"
-                >
-                  Zapisz (⌘↵)
-                </button>
+                >{t('Zapisz (⌘↵)')}</button>
               </div>
             </div>
           </div>
@@ -493,7 +488,7 @@ export function LawyerTasksSection({
                 onClick={() => onJumpToLinkedChange(linkedChangeId)}
                 className="inline-flex items-center gap-0.5 font-medium text-check hover:underline"
               >
-                <span>Zobacz zmianę</span>
+                <span>{t('Zobacz zmianę')}</span>
                 <ArrowRight className="w-3 h-3 shrink-0" aria-hidden="true" />
               </button>
             )}
@@ -504,7 +499,7 @@ export function LawyerTasksSection({
                 onClick={() => onJumpToLinkedComment(linkedCommentId)}
                 className="inline-flex items-center gap-0.5 font-medium text-check hover:underline"
               >
-                <span>Zobacz komentarz</span>
+                <span>{t('Zobacz komentarz')}</span>
                 <ArrowRight className="w-3 h-3 shrink-0" aria-hidden="true" />
               </button>
             )}
@@ -524,7 +519,7 @@ export function LawyerTasksSection({
               className="inline-flex items-center gap-0.5 hover:text-ink transition-colors"
             >
               <Pencil className="w-3 h-3 shrink-0" aria-hidden="true" />
-              <span>Edytuj</span>
+              <span>{t('Edytuj')}</span>
             </button>
             <button
               type="button"
@@ -541,12 +536,12 @@ export function LawyerTasksSection({
               {task.status === 'done' ? (
                 <>
                   <RotateCcw className="w-3 h-3 shrink-0" aria-hidden="true" />
-                  <span>Wznów</span>
+                  <span>{t('Wznów')}</span>
                 </>
               ) : (
                 <>
                   <Check className="w-3 h-3 shrink-0" aria-hidden="true" />
-                  <span>Zrobione</span>
+                  <span>{t('Zrobione')}</span>
                 </>
               )}
             </button>
@@ -561,7 +556,7 @@ export function LawyerTasksSection({
               className="inline-flex items-center gap-0.5 hover:text-danger transition-colors ml-auto"
             >
               <Trash2 className="w-3 h-3 shrink-0" aria-hidden="true" />
-              <span>Usuń</span>
+              <span>{t('Usuń')}</span>
             </button>
           </div>
         )}
@@ -571,7 +566,7 @@ export function LawyerTasksSection({
 
   return (
     <section
-      aria-label="Zadania dla Asystenta"
+      aria-label={t('Zadania dla Asystenta')}
       data-testid="lawyer-tasks-section"
       data-tw-task-ui="true"
       className="rounded-ui border border-rule bg-surface/75 overflow-hidden"
@@ -590,7 +585,7 @@ export function LawyerTasksSection({
             <ChevronRight className="w-3.5 h-3.5 text-muted shrink-0" aria-hidden="true" />
           )}
           <ListTodo className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--tw-task)' }} aria-hidden="true" />
-          <span className="truncate">Zadania dla Asystenta</span>
+          <span className="truncate">{t('Zadania dla Asystenta')}</span>
           {openTasks.length > 0 && (
             <span
               data-testid="lawyer-tasks-count"
@@ -610,22 +605,22 @@ export function LawyerTasksSection({
                 data-testid="lawyer-tasks-dispatch"
                 disabled={dispatching}
                 onClick={() => void triggerDispatch()}
-                title="Wyślij otwarte zadania do nasłuchującego Asystenta (⌘⇧↵)"
+                title={t('Wyślij otwarte zadania do nasłuchującego Asystenta (⌘⇧↵)')}
                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded-ui text-[11px] font-medium action-primary transition-colors shrink-0"
               >
                 <Send className="w-3 h-3 shrink-0" aria-hidden="true" />
-                <span>{dispatching ? 'Wysyłanie…' : `Wyślij do Asystenta (${openTasks.length})`}</span>
+                <span>{dispatching ? t('Wysyłanie…') : t`Wyślij do Asystenta (${openTasks.length})`}</span>
               </button>
             )}
             <button
               type="button"
               data-testid="lawyer-tasks-copy-all"
               onClick={() => onCopyAllForAssistant(openTasks)}
-              title="Skopiuj listę otwartych zadań w Markdown do wklejenia w czacie Asystenta"
+              title={t('Skopiuj listę otwartych zadań w Markdown do wklejenia w czacie Asystenta')}
               className="inline-flex items-center gap-1 px-2 py-0.5 rounded-ui text-[11px] font-medium action-secondary transition-colors shrink-0"
             >
               <Copy className="w-3 h-3 shrink-0" aria-hidden="true" />
-              <span>{hasListener ? `Kopiuj (${openTasks.length})` : `Kopiuj dla Asystenta (${openTasks.length})`}</span>
+              <span>{hasListener ? t`Kopiuj (${openTasks.length})` : t`Kopiuj dla Asystenta (${openTasks.length})`}</span>
             </button>
           </div>
         )}
@@ -646,12 +641,11 @@ export function LawyerTasksSection({
                   style={{ background: 'var(--tw-task-bg)', color: 'var(--tw-task)' }}
                 >
                   <ListTodo className="w-3 h-3 shrink-0" aria-hidden="true" />
-                  <span className="truncate">{composerTarget.locationLabel || 'Zaznaczony fragment'}</span>
+                  <span className="truncate">{composerTarget.locationLabel || t('Zaznaczony fragment')}</span>
                 </span>
                 {composerTarget.stableIds.length > 1 && (
                   <span className="text-[10px] text-muted shrink-0">
-                    {composerTarget.stableIds.length} akap.
-                  </span>
+                    {composerTarget.stableIds.length}{' '}{t('akap.')}</span>
                 )}
               </div>
 
@@ -698,8 +692,8 @@ export function LawyerTasksSection({
                     cancelComposer();
                   }
                 }}
-                placeholder="Co ma zrobić Asystent? (możesz też podyktować)"
-                aria-label="Treść zadania dla Asystenta"
+                placeholder={t('Co ma zrobić Asystent? (możesz też podyktować)')}
+                aria-label={t('Treść zadania dla Asystenta')}
                 className="w-full px-2 py-1.5 text-label text-ink bg-canvas border border-edge rounded-ui resize-y placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-focus"
               />
 
@@ -722,10 +716,10 @@ export function LawyerTasksSection({
                 >
                   {instructionCharCounter(draft.length) ??
                     (hasListener && !autoSendTasks
-                      ? 'Enter = nowa linia · ⌘↵ = dodaj · ⌘⇧↵ = wyślij'
+                      ? t('Enter = nowa linia · ⌘↵ = dodaj · ⌘⇧↵ = wyślij')
                       : hasListener && autoSendTasks
-                        ? 'Enter = nowa linia · ⌘↵ = wyślij'
-                        : 'Enter = nowa linia · ⌘↵ = dodaj')}
+                        ? t('Enter = nowa linia · ⌘↵ = wyślij')
+                        : t('Enter = nowa linia · ⌘↵ = dodaj'))}
                 </span>
                 <div className="flex flex-wrap items-center justify-end gap-1.5">
                   <button
@@ -733,9 +727,7 @@ export function LawyerTasksSection({
                     data-testid="task-composer-cancel"
                     onClick={cancelComposer}
                     className="px-2 py-1 text-[11px] font-medium action-secondary transition-colors"
-                  >
-                    Anuluj
-                  </button>
+                  >{t('Anuluj')}</button>
                   <button
                     type="button"
                     data-testid="task-composer-submit"
@@ -747,11 +739,11 @@ export function LawyerTasksSection({
                   >
                     {submitting
                       ? autoSendTasks && hasListener
-                        ? 'Wysyłanie…'
-                        : 'Dodawanie…'
+                        ? t('Wysyłanie…')
+                        : t('Dodawanie…')
                       : autoSendTasks && hasListener
-                        ? 'Wyślij (⌘↵)'
-                        : 'Dodaj (⌘↵)'}
+                        ? t('Wyślij (⌘↵)')
+                        : t('Dodaj (⌘↵)')}
                   </button>
                   {hasListener && !autoSendTasks && (
                     <button
@@ -759,19 +751,17 @@ export function LawyerTasksSection({
                       data-testid="task-composer-submit-and-send"
                       disabled={submitting || !draft.trim()}
                       onClick={() => void submitComposer(true)}
-                      title="Dodaj zadanie i wyślij je od razu do nasłuchującego Asystenta (⌘⇧↵)"
+                      title={t('Dodaj zadanie i wyślij je od razu do nasłuchującego Asystenta (⌘⇧↵)')}
                       className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium action-primary transition-colors"
                     >
                       <Send className="w-3 h-3 shrink-0" aria-hidden="true" />
-                      <span>{submitting ? 'Wysyłanie…' : 'Wyślij (⌘⇧↵)'}</span>
+                      <span>{submitting ? t('Wysyłanie…') : t('Wyślij (⌘⇧↵)')}</span>
                     </button>
                   )}
                 </div>
               </div>
 
-              <p className="text-[11px] leading-4 text-muted">
-                Prywatne — tylko w sesji, nigdy nie trafi do pliku .docx.
-              </p>
+              <p className="text-[11px] leading-4 text-muted">{t('Prywatne — tylko w sesji, nigdy nie trafi do pliku .docx.')}</p>
             </div>
           )}
 
@@ -796,7 +786,7 @@ export function LawyerTasksSection({
                 ) : (
                   <ChevronRight className="w-3 h-3 shrink-0" aria-hidden="true" />
                 )}
-                <span>Zaproponowane ({proposedTasks.length})</span>
+                <span>{t('Zaproponowane (')}{proposedTasks.length})</span>
               </button>
               {showProposed && (
                 <div className="space-y-1.5">{proposedTasks.map(renderTaskCard)}</div>
@@ -819,16 +809,14 @@ export function LawyerTasksSection({
                   ) : (
                     <ChevronRight className="w-3 h-3 shrink-0" aria-hidden="true" />
                   )}
-                  <span>Zrobione ({doneTasks.length})</span>
+                  <span>{t('Zrobione (')}{doneTasks.length})</span>
                 </button>
                 <button
                   type="button"
                   data-testid="lawyer-tasks-clear-done"
                   onClick={() => void onClearDone()}
                   className="text-[11px] text-muted hover:text-danger transition-colors"
-                >
-                  Usuń zrobione
-                </button>
+                >{t('Usuń zrobione')}</button>
               </div>
               {showDone && <div className="space-y-1.5 opacity-85">{doneTasks.map(renderTaskCard)}</div>}
             </div>

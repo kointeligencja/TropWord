@@ -1,8 +1,10 @@
 import { memo } from 'react';
 import { AlertTriangle, ArrowUpRight, Check, X } from 'lucide-react';
 import { isChangeActionAvailable, type TrackedChangeSummary } from '../../core/types';
-import { emptyChangeDescription, formatVerificationDisplay, trackedChangePlaceholder } from '../../core/legal-audit';
+import { emptyChangeDescription, trackedChangePlaceholder } from '../../core/legal-audit';
 import { humanLocationLabel, useAnchorLabeler } from '../para-label';
+import { changeReason, verificationText } from './inspector-format';
+import { authorLabel, countText, t, tm, useLang } from '../../i18n';
 
 interface ParagraphChangeGroupProps {
   anchorId: string;
@@ -13,14 +15,6 @@ interface ParagraphChangeGroupProps {
   onJumpToAnchor: (anchorId: string, changeId?: string) => void;
   onAcceptChange: (changeId: string) => void;
   onRejectChange: (changeId: string) => void;
-}
-
-function formatChangeCountPl(count: number): string {
-  if (count === 1) return '1 zmiana';
-  const mod10 = count % 10;
-  const mod100 = count % 100;
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} zmiany`;
-  return `${count} zmian`;
 }
 
 /**
@@ -37,6 +31,7 @@ function ParagraphChangeGroupImpl({
   onAcceptChange,
   onRejectChange,
 }: ParagraphChangeGroupProps) {
+  useLang(); // memo: re-render when the interface language changes
   const anchorLabel = useAnchorLabeler();
   const displayLoc = humanLocationLabel(locationLabel, anchorId, anchorLabel);
   const uniqueAuthors = Array.from(new Set(changes.map((c) => c.author).filter(Boolean)));
@@ -66,18 +61,18 @@ function ParagraphChangeGroupImpl({
             {displayLoc}
           </span>
           <span aria-hidden="true">·</span>
-          <span className="tabular-nums">{formatChangeCountPl(changes.length)}</span>
+          <span className="tabular-nums">{countText(changes.length, 'zmiana', 'zmiany', 'zmian')}</span>
           {singleAuthor ? (
             <>
               <span aria-hidden="true">·</span>
               <span className={singleAuthor === 'Asystent' ? 'text-check font-medium truncate' : 'truncate'}>
-                {singleAuthor}
+                {authorLabel(singleAuthor)}
               </span>
             </>
           ) : uniqueAuthors.length > 1 ? (
             <>
               <span aria-hidden="true">·</span>
-              <span className="tabular-nums">{uniqueAuthors.length} autorów</span>
+              <span className="tabular-nums">{uniqueAuthors.length}{' '}{t('autorów')}</span>
             </>
           ) : null}
         </button>
@@ -85,8 +80,8 @@ function ParagraphChangeGroupImpl({
           <button
             type="button"
             onClick={() => onJumpToAnchor(anchorId, changes[0]?.changeId)}
-            aria-label={`Przejdź do miejsca w dokumencie: ${displayLoc}`}
-            title="Przewiń dokument do tego akapitu"
+            aria-label={t`Przejdź do miejsca w dokumencie: ${displayLoc}`}
+            title={t('Przewiń dokument do tego akapitu')}
             className="p-0.5 text-muted hover:text-ink hover:bg-selected rounded-ui transition-colors shrink-0"
           >
             <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -99,7 +94,7 @@ function ParagraphChangeGroupImpl({
         {changes.map((change) => {
           const isSelected = activeChangeId === change.changeId;
           const isAssistant = change.author === 'Asystent';
-          const placeholder = trackedChangePlaceholder(change) ?? emptyChangeDescription(change);
+          const placeholder = tm(trackedChangePlaceholder(change) ?? emptyChangeDescription(change));
           const canAccept = isChangeActionAvailable(change, 'accept');
           const canReject = isChangeActionAvailable(change, 'reject');
           const isCompact =
@@ -133,18 +128,14 @@ function ParagraphChangeGroupImpl({
                   {change.approved && (
                     <span
                       data-testid="change-approved"
-                      title="Przyjęta przez Ciebie. W wersji dla klienta zostaje zmianą śledzoną pod Twoim nazwiskiem; w wersji czystej trafi do tekstu."
+                      title={t('Przyjęta przez Ciebie. W wersji dla klienta zostaje zmianą śledzoną pod Twoim nazwiskiem; w wersji czystej trafi do tekstu.')}
                       className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-ui bg-selected text-ink border border-rule font-medium"
                     >
-                      <Check className="w-3 h-3 shrink-0" aria-hidden="true" />
-                      przyjęta
-                    </span>
+                      <Check className="w-3 h-3 shrink-0" aria-hidden="true" />{t('przyjęta')}</span>
                   )}
                   {change.needsVerification && (
                     <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-ui bg-check-soft text-check border border-check-strong/70 font-medium">
-                      <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" />
-                      do sprawdzenia
-                    </span>
+                      <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" />{t('do sprawdzenia')}</span>
                   )}
                 </div>
               )}
@@ -173,8 +164,8 @@ function ParagraphChangeGroupImpl({
                       <button
                         type="button"
                         onClick={() => onAcceptChange(change.changeId)}
-                        aria-label="Przyjmij zmianę"
-                        title="Przyjmij zmianę"
+                        aria-label={t('Przyjmij zmianę')}
+                        title={t('Przyjmij zmianę')}
                         className="p-1 text-confirm hover:bg-confirm-soft rounded-ui transition-colors"
                       >
                         <Check className="w-3.5 h-3.5" aria-hidden="true" />
@@ -184,8 +175,8 @@ function ParagraphChangeGroupImpl({
                       <button
                         type="button"
                         onClick={() => onRejectChange(change.changeId)}
-                        aria-label="Odrzuć zmianę"
-                        title="Odrzuć zmianę"
+                        aria-label={t('Odrzuć zmianę')}
+                        title={t('Odrzuć zmianę')}
                         className="p-1 text-danger hover:bg-danger-soft rounded-ui transition-colors"
                       >
                         <X className="w-3.5 h-3.5" aria-hidden="true" />
@@ -198,13 +189,13 @@ function ParagraphChangeGroupImpl({
               {/* Reason / legal basis / verification details when present */}
               {change.reason && (
                 <p className="mt-1 text-meta text-muted leading-relaxed">
-                  <span className="font-medium text-ink">Dlaczego: </span>
-                  {change.reason}
+                  <span className="font-medium text-ink">{t('Dlaczego:')}{' '}</span>
+                  {changeReason(change.reason)}
                 </p>
               )}
               {change.legalBasis.length > 0 && (
                 <p className="mt-1 text-meta text-muted">
-                  <span className="font-medium text-ink">Podstawa: </span>
+                  <span className="font-medium text-ink">{t('Podstawa:')}{' '}</span>
                   {change.legalBasis.join('; ')}
                 </p>
               )}
@@ -213,14 +204,14 @@ function ParagraphChangeGroupImpl({
                   {change.verifications.map((v) => (
                     <p key={v.citation.text} className="whitespace-break-spaces">
                       <span className="font-medium text-ink">{v.citation.text}: </span>
-                      {formatVerificationDisplay(v)}
+                      {verificationText(v)}
                     </p>
                   ))}
                 </div>
               )}
               {change.resolutionMessage && (
                 <p className="mt-1.5 px-2 py-1 text-meta text-gap bg-gap-soft border border-gap-strong rounded-ui leading-relaxed">
-                  {change.resolutionMessage}
+                  {tm(change.resolutionMessage)}
                 </p>
               )}
 
@@ -234,7 +225,7 @@ function ParagraphChangeGroupImpl({
                       className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1 text-meta font-medium action-secondary transition-colors"
                     >
                       <Check className="w-3.5 h-3.5 text-confirm shrink-0" aria-hidden="true" />
-                      <span>Przyjmij</span>
+                      <span>{t('Przyjmij')}</span>
                       {isSelected && !editorHasFocus && (
                         <kbd className="ml-0.5 font-mono text-[10px] text-muted">A</kbd>
                       )}
@@ -247,7 +238,7 @@ function ParagraphChangeGroupImpl({
                       className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1 text-meta font-medium action-secondary transition-colors"
                     >
                       <X className="w-3.5 h-3.5 text-danger shrink-0" aria-hidden="true" />
-                      <span>Odrzuć</span>
+                      <span>{t('Odrzuć')}</span>
                       {isSelected && !editorHasFocus && (
                         <kbd className="ml-0.5 font-mono text-[10px] text-muted">R</kbd>
                       )}

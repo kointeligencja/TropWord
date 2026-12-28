@@ -1,13 +1,29 @@
+import fs from 'node:fs';
 import type express from 'express';
 import type { ServerRouteContext } from './route-context';
 
-export function registerAuthRoutes({ app, hub, requireAuth, sessionToken, getPort, mcpBinPath, launchUrl, sessions, isAllowedOrigin }: ServerRouteContext): void {
+/** A sign-in refused before the route (Host, Origin, non-loopback peer) is logged too. Mount before the guards. */
+export function logRefusedExchange(app: express.Express): void {
+  app.use('/api/auth/exchange', (_req, res, next) => {
+    res.on('finish', () => {
+      if (res.statusCode === 403) console.error('[TropWord Hub] Odrzucono logowanie okna: refused (HTTP 403).');
+    });
+    next();
+  });
+}
+
+export function registerAuthRoutes({ app, hub, requireAuth, sessionToken, getPort, mcpBinPath, launchUrl, connectedWindows, sessions, isAllowedOrigin }: ServerRouteContext): void {
+  // TropWord.mcpb has no bin/: nothing to paste into a client's configuration there.
+  const desktopBundle = !fs.existsSync(mcpBinPath);
   const currentAuthor = () => (hub.isAuthorConfigured() ? hub.defaultAuthor : '');
 
   app.post('/api/auth/exchange', (req, res) => {
     const supplied = typeof req.body?.token === 'string' ? req.body.token : '';
-    if (!supplied || !sessions.consumeLaunchToken(supplied)) {
+    const result = sessions.consumeLaunchToken(supplied);
+    if (result !== 'ok') {
+      console.error(`[TropWord Hub] Odrzucono logowanie okna: ${result}.`); // never the token itself
       res.status(401).json({
+        reason: result,
         error: 'Nieprawidłowy lub zużyty token startowy. Otwórz adres wypisany przez Hub przy starcie (zawiera #token=…).',
       });
       return;
@@ -21,6 +37,7 @@ export function registerAuthRoutes({ app, hub, requireAuth, sessionToken, getPor
       workspaceDir: hub.realWorkspaceDir,
       hubPort: getPort(),
       mcpBinPath,
+      desktopBundle,
     });
   });
 
@@ -46,6 +63,7 @@ export function registerAuthRoutes({ app, hub, requireAuth, sessionToken, getPor
       workspaceDir: hub.realWorkspaceDir,
       hubPort: getPort(),
       mcpBinPath,
+      desktopBundle,
     });
   };
   app.get('/api/auth/bootstrap', bootstrap);
@@ -55,6 +73,12 @@ export function registerAuthRoutes({ app, hub, requireAuth, sessionToken, getPor
   app.post('/api/auth/launch', requireAuth, (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true, url: launchUrl() });
+  });
+
+  // How many editor windows are connected (the desktop bundle reopens the window when there is none).
+  app.get('/api/windows', requireAuth, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, count: connectedWindows() });
   });
 
   app.get('/api/health', (_req, res) => {

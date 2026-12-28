@@ -43,7 +43,7 @@ import { IntlProvider } from 'use-intl';
 import { TextSelection } from 'prosemirror-state';
 import { DocxEditor, getFolioSelectionViewportRect, type DocxEditorRef } from '@stll/folio-react';
 import { FOLIO_SELECT_PL } from './folio-select-pl';
-import { messages as plMessages } from '@stll/folio-react/messages/pl';
+import { folioMessages } from './folio-messages';
 import '@stll/folio-react/editor.css';
 import { hubClient, type HubWsEvent } from '../api/hub-client';
 import type { LawyerInstructionView, WorkMode } from '../core/types';
@@ -74,6 +74,7 @@ import { focusIsFree } from './useModalFocus';
 export { isFolioAppShortcut };
 
 import type { FolioSyncBannerState } from './TopBar';
+import { msg, t, tm, useLang } from '../i18n';
 export type { FolioSyncBannerState };
 
 export { AUTOSAVE_IDLE_MS } from './folio-sync';
@@ -189,8 +190,8 @@ const CONTEXT_MENU_ASSIGN_ID = 'tw-assign-assistant-task';
 const CONTEXT_MENU_COPY_REF_ID = 'tw-copy-assistant-ref';
 
 const TASK_CONTEXT_MENU_ITEMS = [
-  { id: CONTEXT_MENU_ASSIGN_ID, label: 'Zleć Asystentowi…', requiresSelection: false },
-  { id: CONTEXT_MENU_COPY_REF_ID, label: 'Kopiuj odnośnik dla Asystenta', requiresSelection: false },
+  { id: CONTEXT_MENU_ASSIGN_ID, label: msg('Zleć Asystentowi…'), requiresSelection: false },
+  { id: CONTEXT_MENU_COPY_REF_ID, label: msg('Kopiuj odnośnik dla Asystenta'), requiresSelection: false },
 ] as const;
 
 /** R3p B1: held text not typed yet, per document, for this browser tab (survives a document switch and a reload). */
@@ -229,16 +230,16 @@ const NAVIGATION_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDow
 
 /** QA P1-4: the window's conflict strip under the app's red banner (external change, hub restart) that gives the reason. */
 export const WINDOW_EDITS_HELD_MESSAGE =
-  'Poprawki wpisane w tym oknie nie zostały zapisane w Hubie (powód podaje czerwony komunikat wyżej). Zanim przeładujesz albo ponownie otworzysz dokument, pobierz swoją wersję (.docx), żeby ich nie stracić.';
+  msg('Poprawki wpisane w tym oknie nie zostały zapisane w Hubie (powód podaje czerwony komunikat wyżej). Zanim przeładujesz albo ponownie otworzysz dokument, pobierz swoją wersję (.docx), żeby ich nie stracić.');
 
 export const UNPLACED_INPUT_MESSAGE =
-  'Tekstu wpisanego podczas wczytywania zmian Asystenta nie wpisano, bo miejsce, w którym był pisany, zmieniło się albo zniknęło (okno nie wpisuje go nigdzie indziej). Skopiuj go i wpisz ręcznie:';
+  msg('Tekstu wpisanego podczas wczytywania zmian Asystenta nie wpisano, bo miejsce, w którym był pisany, zmieniło się albo zniknęło (okno nie wpisuje go nigdzie indziej). Skopiuj go i wpisz ręcznie:');
 
 export const LEFT_DURING_HOLD_MESSAGE = (texts: string[]) =>
-  `Dokument zamknięto lub przełączono, zanim okno wpisało tekst wpisany podczas wczytywania zmian Asystenta. Tego tekstu nie zapisano; skopiuj go i wpisz ponownie: „${texts.join(' / ')}”.`;
+  t`Dokument zamknięto lub przełączono, zanim okno wpisało tekst wpisany podczas wczytywania zmian Asystenta. Tego tekstu nie zapisano; skopiuj go i wpisz ponownie: „${texts.join(' / ')}”.`;
 
 export const COMPARISON_CHANGED_MESSAGE =
-  'Treść okna albo wersja w Hubie zmieniła się po pokazaniu porównania, więc niczego nie przeniesiono. Porównanie odświeżono: sprawdź je i kliknij „Przenieś moje poprawki” ponownie.';
+  msg('Treść okna albo wersja w Hubie zmieniła się po pokazaniu porównania, więc niczego nie przeniesiono. Porównanie odświeżono: sprawdź je i kliknij „Przenieś moje poprawki” ponownie.');
 
 /** R3n D3b: the caret paragraph is reported to the hub only within this time after the lawyer's last input or click. */
 export const CARET_IDLE_MS = 60_000;
@@ -357,14 +358,14 @@ function restoreCaret(view: PmView, caret: Caret): boolean {
   }
 }
 
-export const CARET_MOVED_MESSAGE = 'Po wczytaniu zmian Asystenta kursor nie mógł wrócić na swoje miejsce (akapit, w którym był, zmienił się albo zniknął). Kliknij w tekst w miejscu, w którym chcesz pisać.';
+export const CARET_MOVED_MESSAGE = msg('Po wczytaniu zmian Asystenta kursor nie mógł wrócić na swoje miejsce (akapit, w którym był, zmienił się albo zniknął). Kliknij w tekst w miejscu, w którym chcesz pisać.');
 
 export const DROPPED_INPUT_MESSAGE = (count: number) =>
-  `Nie przyjęto znaków wpisanych podczas wczytywania dokumentu lub zmian Asystenta (liczba odrzuconych naciśnięć klawiszy, wpisanych tekstów, wklejeń lub upuszczeń: ${count}). Sprawdź tekst i wpisz je ponownie.`;
+  t`Nie przyjęto znaków wpisanych podczas wczytywania dokumentu lub zmian Asystenta (liczba odrzuconych naciśnięć klawiszy, wpisanych tekstów, wklejeń lub upuszczeń: ${count}). Sprawdź tekst i wpisz je ponownie.`;
 
-export const HOLDING_MESSAGE = 'Wczytywanie zmian Asystenta… To, co teraz wpiszesz, pojawi się w tekście zaraz po wczytaniu.';
+export const HOLDING_MESSAGE = msg('Wczytywanie zmian Asystenta… To, co teraz wpiszesz, pojawi się w tekście zaraz po wczytaniu.');
 
-export const READ_ONLY_HINT = 'Edycja: treść główna i tabele; nagłówki, stopki i przypisy tylko do odczytu.';
+export const READ_ONLY_HINT = msg('Edycja: treść główna i tabele; nagłówki, stopki i przypisy tylko do odczytu.');
 
 /**
  * R3i item 2: folio's "Lista punktowana" is hidden. folio counts a list level with w:numFmt="none" as a bullet level
@@ -372,7 +373,7 @@ export const READ_ONLY_HINT = 'Edycja: treść główna i tabele; nagłówki, st
  * list (LibreOffice's outline list, e.g. all synthetic fixtures) the button reuses it: the window shows a bullet
  * list, the saved paragraph has no bullet (docs/review/runda-r3.md, R3i). Numbered lists are not affected.
  */
-export const BULLET_HINT = 'Zamiast punktorów użyj listy numerowanej.';
+export const BULLET_HINT = msg('Zamiast punktorów użyj listy numerowanej.');
 
 /**
  * R3i item 2: the caret is collapsed in a body paragraph whose text before it (deleted text left out) is exactly "-"
@@ -421,6 +422,10 @@ const FolioDocumentViewInner = forwardRef<FolioDocumentViewHandle, Props>(functi
   },
   handle,
 ) {
+  const lang = useLang();
+  // A new array only on a language change: folio gets it as a prop.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const contextMenuItems = useMemo(() => TASK_CONTEXT_MENU_ITEMS.map((item) => ({ ...item, label: t(item.label) })), [lang]);
   const editorRef = useRef<DocxEditorRef>(null);
   const pmView = useRef<PmView | null>(null);
   const folioContainerRef = useRef<HTMLDivElement>(null);
@@ -1001,7 +1006,7 @@ const FolioDocumentViewInner = forwardRef<FolioDocumentViewHandle, Props>(functi
       const replaced = new DataTransfer();
       replaced.setData('text/plain', text.replace(/\t/g, ' '));
       target.dispatchEvent(new ClipboardEvent('paste', { clipboardData: replaced, bubbles: true, cancelable: true }));
-      noticeRef.current('Wklejony tekst zawierał tabulatory; zamieniono je na spacje (edytor nie zapisuje tabulatora wklejonego jako tekst).');
+      noticeRef.current(t('Wklejony tekst zawierał tabulatory; zamieniono je na spacje (edytor nie zapisuje tabulatora wklejonego jako tekst).'));
     };
     window.addEventListener('paste', onPaste, true);
     return () => window.removeEventListener('paste', onPaste, true);
@@ -1139,7 +1144,7 @@ const FolioDocumentViewInner = forwardRef<FolioDocumentViewHandle, Props>(functi
   useEffect(() => {
     hubClient.watchDocument(docId, { flush: true });
     void sync.initialLoad().then(setInitial).catch((error: unknown) =>
-      setLoadError(error instanceof Error ? error.message : 'Nie udało się pobrać kopii roboczej z Hubu.'));
+      setLoadError(error instanceof Error ? error.message : t('Nie udało się pobrać kopii roboczej z Hubu.')));
     return () => {
       hubClient.watchDocument(null);
       sync.dispose();
@@ -1380,7 +1385,7 @@ const FolioDocumentViewInner = forwardRef<FolioDocumentViewHandle, Props>(functi
     else if (event.type === 'editor:release') sync.onRelease(payload.flushId);
     else if (event.type === 'doc:revision' && typeof payload.docRevision === 'number') {
       void sync.onRevision(payload.docRevision).catch((error: unknown) =>
-        noticeRef.current(error instanceof Error ? error.message : 'Nie udało się wczytać wersji z Hubu.', 'error'));
+        noticeRef.current(error instanceof Error ? error.message : t('Nie udało się wczytać wersji z Hubu.'), 'error'));
     }
   }), [docId, sync]);
 
@@ -1484,7 +1489,7 @@ const FolioDocumentViewInner = forwardRef<FolioDocumentViewHandle, Props>(functi
   };
 
   if (loadError) return <div role="alert" className="flex-1 min-w-0 p-6 text-danger">{loadError}</div>;
-  if (!initial) return <div className="flex-1 min-w-0 p-6 text-label text-muted" data-testid="folio-initial-load">Wczytywanie dokumentu z Hubu… (w tym czasie okno nie przyjmuje wpisywania)</div>;
+  if (!initial) return <div className="flex-1 min-w-0 p-6 text-label text-muted" data-testid="folio-initial-load">{t('Wczytywanie dokumentu z Hubu… (w tym czasie okno nie przyjmuje wpisywania)')}</div>;
 
   const { status, conflict } = view;
   const zoomPercent = Math.round(zoom * 100);
@@ -1496,42 +1501,42 @@ const FolioDocumentViewInner = forwardRef<FolioDocumentViewHandle, Props>(functi
         // actions (download, reload from the hub) but is a calm note, not a second red banner with the same reason.
         <div role="status" data-testid="folio-conflict" data-variant="secondary" className="shrink-0 px-4 py-2 border-b border-rule bg-surface text-ink text-label flex flex-wrap items-center gap-2.5">
           <span className="min-w-0 flex-1">
-            {conflict.reason.trim() === outerAlertMessage.trim() ? WINDOW_EDITS_HELD_MESSAGE : conflict.reason}
+            {conflict.reason.trim() === outerAlertMessage.trim() ? t(WINDOW_EDITS_HELD_MESSAGE) : tm(conflict.reason)}
           </span>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button type="button" className="px-2.5 py-1 rounded-full text-meta font-medium action-secondary transition-colors" onClick={() => void downloadMine()}>Pobierz moją wersję (.docx)</button>
-            <button type="button" className="px-2.5 py-1 rounded-full text-meta font-medium action-secondary transition-colors" onClick={() => void sync.reloadFromHub()}>Wczytaj wersję z Hubu</button>
+            <button type="button" className="px-2.5 py-1 rounded-full text-meta font-medium action-secondary transition-colors" onClick={() => void downloadMine()}>{t('Pobierz moją wersję (.docx)')}</button>
+            <button type="button" className="px-2.5 py-1 rounded-full text-meta font-medium action-secondary transition-colors" onClick={() => void sync.reloadFromHub()}>{t('Wczytaj wersję z Hubu')}</button>
           </div>
         </div>
       ) : (
         <div role="alert" data-testid="folio-conflict" className="shrink-0 px-4 py-2 border-b border-danger-strong bg-danger-soft text-danger text-label flex flex-wrap items-center gap-2.5">
-          <span className="min-w-0 flex-1">{conflict.reason}</span>
+          <span className="min-w-0 flex-1">{tm(conflict.reason)}</span>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button type="button" className="px-2.5 py-1 rounded-full text-meta font-medium bg-paper/90 hover:bg-paper border border-danger-strong transition-colors" onClick={() => void downloadMine()}>Pobierz moją wersję (.docx)</button>
-            <button type="button" className="px-2.5 py-1 rounded-full text-meta font-medium bg-paper/90 hover:bg-paper border border-danger-strong transition-colors" onClick={() => void sync.reloadFromHub()}>Wczytaj wersję z Hubu</button>
+            <button type="button" className="px-2.5 py-1 rounded-full text-meta font-medium bg-paper/90 hover:bg-paper border border-danger-strong transition-colors" onClick={() => void downloadMine()}>{t('Pobierz moją wersję (.docx)')}</button>
+            <button type="button" className="px-2.5 py-1 rounded-full text-meta font-medium bg-paper/90 hover:bg-paper border border-danger-strong transition-colors" onClick={() => void sync.reloadFromHub()}>{t('Wczytaj wersję z Hubu')}</button>
           </div>
         </div>
       ))}
       {edits && edits.list.length > 0 && (
         <div data-testid="folio-conflict-edits" className="shrink-0 max-h-64 overflow-auto px-4 py-2 border-b border-rule bg-surface text-ink text-label flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="min-w-0">{edits.moved === null ? CONFLICT_EDITS_TITLE(edits.list.length) : `Przeniesiono poprawki: ${edits.moved}. ${CONFLICT_LEFTOVER_MESSAGE}`}</span>
+            <span className="min-w-0">{edits.moved === null ? CONFLICT_EDITS_TITLE(edits.list.length) : t`Przeniesiono poprawki: ${edits.moved}. ${t(CONFLICT_LEFTOVER_MESSAGE)}`}</span>
             {edits.moved === null && edits.list.some((edit) => edit.movable) && (
               <button type="button" className="px-2.5 py-1 rounded-full text-meta font-medium action-secondary transition-colors" onClick={() => void moveEdits()}>
-                {`Przenieś moje poprawki do nowej wersji (${edits.list.filter((edit) => edit.movable).length})`}
+                {t`Przenieś moje poprawki do nowej wersji (${edits.list.filter((edit) => edit.movable).length})`}
               </button>
             )}
-            {edits.moved !== null && <button type="button" className="px-2.5 py-1 rounded-full text-meta font-medium action-secondary transition-colors" onClick={() => setEdits(null)}>Zamknij</button>}
+            {edits.moved !== null && <button type="button" className="px-2.5 py-1 rounded-full text-meta font-medium action-secondary transition-colors" onClick={() => setEdits(null)}>{t('Zamknij')}</button>}
           </div>
           <table className="w-full table-fixed border-collapse">
             <thead>
-              <tr className="text-muted"><th className="text-left w-1/2 pr-2 font-medium pb-1">Twoja poprawka w oknie</th><th className="text-left w-1/2 font-medium pb-1">Ten akapit w nowej wersji z Hubu</th></tr>
+              <tr className="text-muted"><th className="text-left w-1/2 pr-2 font-medium pb-1">{t('Twoja poprawka w oknie')}</th><th className="text-left w-1/2 font-medium pb-1">{t('Ten akapit w nowej wersji z Hubu')}</th></tr>
             </thead>
             <tbody>
               {edits.list.map((edit) => (
                 <tr key={edit.paraId} className="align-top border-t border-rule" data-movable={edit.movable}>
-                  <td className="pr-2 py-1 break-words">{edit.mine ?? '(akapit usunięty w oknie)'}</td>
-                  <td className="py-1 break-words">{edit.hub ?? '(brak tego akapitu w nowej wersji)'}{edit.movable ? '' : ' (do przepisania ręcznie)'}</td>
+                  <td className="pr-2 py-1 break-words">{edit.mine ?? t('(akapit usunięty w oknie)')}</td>
+                  <td className="py-1 break-words">{edit.hub ?? t('(brak tego akapitu w nowej wersji)')}{edit.movable ? '' : t(' (do przepisania ręcznie)')}</td>
                 </tr>
               ))}
             </tbody>
@@ -1540,11 +1545,11 @@ const FolioDocumentViewInner = forwardRef<FolioDocumentViewHandle, Props>(functi
       )}
       {readOnlyTouched && (
         <div role="alert" data-testid="folio-header-hint" className="shrink-0 px-4 py-2 border-b border-danger-strong bg-danger-soft text-danger text-label flex items-center justify-between gap-3">
-          <span className="min-w-0 font-medium">{READ_ONLY_HINT}</span>
+          <span className="min-w-0 font-medium">{t(READ_ONLY_HINT)}</span>
           <button
             type="button"
             onClick={() => setReadOnlyTouched(false)}
-            aria-label="Zamknij ostrzeżenie"
+            aria-label={t('Zamknij ostrzeżenie')}
             className="p-0.5 rounded-ui hover:bg-danger-strong/50 shrink-0 transition-colors"
           >
             <X className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1554,20 +1559,20 @@ const FolioDocumentViewInner = forwardRef<FolioDocumentViewHandle, Props>(functi
       {dropped > 0 && (
         <div role="alert" data-testid="folio-dropped-input" className="shrink-0 px-4 py-2 border-b border-danger-strong bg-danger-soft text-danger text-label flex flex-wrap items-center gap-3">
           <span className="min-w-0 flex-1">{DROPPED_INPUT_MESSAGE(dropped)}</span>
-          <button type="button" className="px-2.5 py-1 rounded-full text-meta font-medium bg-paper/90 hover:bg-paper border border-danger-strong shrink-0 transition-colors" onClick={() => setDropped(0)}>Rozumiem</button>
+          <button type="button" className="px-2.5 py-1 rounded-full text-meta font-medium bg-paper/90 hover:bg-paper border border-danger-strong shrink-0 transition-colors" onClick={() => setDropped(0)}>{t('Rozumiem')}</button>
         </div>
       )}
       {unplaced.length > 0 && (
         <div role="alert" data-testid="folio-unplaced-input" className="shrink-0 px-4 py-2 border-b border-danger-strong bg-danger-soft text-danger text-label flex flex-col gap-1.5">
-          <span className="min-w-0">{UNPLACED_INPUT_MESSAGE}</span>
+          <span className="min-w-0">{t(UNPLACED_INPUT_MESSAGE)}</span>
           {unplaced.map((text, index) => <pre key={index} className="whitespace-pre-wrap select-all bg-paper text-ink border border-rule rounded-ui px-2 py-1 font-mono text-meta">{text}</pre>)}
-          <button type="button" className="px-2.5 py-1 rounded-full text-meta font-medium bg-paper/90 hover:bg-paper border border-danger-strong self-start transition-colors" onClick={dismissUnplaced}>Rozumiem</button>
+          <button type="button" className="px-2.5 py-1 rounded-full text-meta font-medium bg-paper/90 hover:bg-paper border border-danger-strong self-start transition-colors" onClick={dismissUnplaced}>{t('Rozumiem')}</button>
         </div>
       )}
       {caretMoved && (
         <div role="alert" data-testid="folio-caret-moved" className="shrink-0 px-4 py-2 border-b border-danger-strong bg-danger-soft text-danger text-label flex flex-wrap items-center gap-3">
-          <span className="min-w-0 flex-1">{CARET_MOVED_MESSAGE}</span>
-          <button type="button" className="px-2.5 py-1 rounded-full text-meta font-medium bg-paper/90 hover:bg-paper border border-danger-strong shrink-0 transition-colors" onClick={() => setCaretMoved(false)}>Rozumiem</button>
+          <span className="min-w-0 flex-1">{t(CARET_MOVED_MESSAGE)}</span>
+          <button type="button" className="px-2.5 py-1 rounded-full text-meta font-medium bg-paper/90 hover:bg-paper border border-danger-strong shrink-0 transition-colors" onClick={() => setCaretMoved(false)}>{t('Rozumiem')}</button>
         </div>
       )}
       {formattingOpen && (
@@ -1575,8 +1580,8 @@ const FolioDocumentViewInner = forwardRef<FolioDocumentViewHandle, Props>(functi
           data-testid="folio-bullet-hint"
           className="shrink-0 px-3 py-1 bg-bar border-b border-rule text-[11px] leading-4 text-muted flex flex-wrap items-center gap-x-2 gap-y-0.5"
         >
-          <span>{BULLET_HINT}</span>
-          <span className="opacity-75">· {READ_ONLY_HINT}</span>
+          <span>{t(BULLET_HINT)}</span>
+          <span className="opacity-75">· {t(READ_ONLY_HINT)}</span>
         </div>
       )}
       <div
@@ -1597,10 +1602,10 @@ const FolioDocumentViewInner = forwardRef<FolioDocumentViewHandle, Props>(functi
         {installing && (
           <div data-testid="folio-installing" className="absolute inset-0 z-40 cursor-wait" aria-hidden="true" />
         )}
-        <IntlProvider locale="pl" messages={plMessages as never}>
+        <IntlProvider locale={lang} messages={folioMessages(lang) as never}>
           <DocxEditor
             ref={editorRef}
-            accessibleName="Dokument w edycji"
+            accessibleName={t('Dokument w edycji')}
             components={{ Select: FOLIO_SELECT_PL }}
             documentBuffer={initial}
             author={lawyerAuthor}
@@ -1630,7 +1635,7 @@ const FolioDocumentViewInner = forwardRef<FolioDocumentViewHandle, Props>(functi
               if (pillOfferedRef.current) scheduleSelectionPill();
             }}
             onSelectionTextChange={handleSelectionTextChange}
-            customContextMenuItems={TASK_CONTEXT_MENU_ITEMS}
+            customContextMenuItems={contextMenuItems}
             onCustomContextAction={handleCustomContextAction}
             onChange={() => {
               // Only a signal for the status and the autosave; whether there is something to save is decided by
@@ -1653,8 +1658,8 @@ const FolioDocumentViewInner = forwardRef<FolioDocumentViewHandle, Props>(functi
               type="button"
               data-testid="canvas-comments-btn"
               aria-pressed={commentsSidebarOpen}
-              aria-label={`Komentarze na marginesie (${commentCount})`}
-              title="Pokaż lub ukryj komentarze na marginesie"
+              aria-label={t`Komentarze na marginesie (${commentCount})`}
+              title={t('Pokaż lub ukryj komentarze na marginesie')}
               onClick={handleToggleFolioComments}
               className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-meta font-medium transition-colors tabular-nums ${
                 commentsSidebarOpen
@@ -1674,13 +1679,13 @@ const FolioDocumentViewInner = forwardRef<FolioDocumentViewHandle, Props>(functi
               aria-pressed={markupView === 'final'}
               aria-label={
                 markupView === 'all-markup'
-                  ? 'Widok znaczników: Wszystkie znaczniki — przełącz na podgląd bez znaczników'
-                  : 'Widok znaczników: Bez znaczników (podgląd) — przywróć wszystkie znaczniki'
+                  ? t('Widok znaczników: Wszystkie znaczniki — przełącz na podgląd bez znaczników')
+                  : t('Widok znaczników: Bez znaczników (podgląd) — przywróć wszystkie znaczniki')
               }
               title={
                 markupView === 'all-markup'
-                  ? 'Wszystkie znaczniki (kliknij, aby włączyć podgląd bez znaczników)'
-                  : 'Bez znaczników (podgląd) — kliknij, aby pokazać wszystkie znaczniki'
+                  ? t('Wszystkie znaczniki (kliknij, aby włączyć podgląd bez znaczników)')
+                  : t('Bez znaczników (podgląd) — kliknij, aby pokazać wszystkie znaczniki')
               }
               onClick={() => setMarkupView((v) => (v === 'all-markup' ? 'final' : 'all-markup'))}
               className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-meta font-medium transition-colors whitespace-nowrap ${
@@ -1692,12 +1697,12 @@ const FolioDocumentViewInner = forwardRef<FolioDocumentViewHandle, Props>(functi
               {markupView === 'all-markup' ? (
                 <>
                   <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span className="sr-only">Wszystkie</span>
+                  <span className="sr-only">{t('Wszystkie')}</span>
                 </>
               ) : (
                 <>
                   <EyeOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Bez znaczników</span>
+                  <span>{t('Bez znaczników')}</span>
                 </>
               )}
             </button>
@@ -1710,8 +1715,8 @@ const FolioDocumentViewInner = forwardRef<FolioDocumentViewHandle, Props>(functi
                 data-testid="canvas-zoom-btn"
                 aria-haspopup="menu"
                 aria-expanded={zoomMenuOpen}
-                aria-label={`Powiększenie dokumentu: ${zoomPercent}%`}
-                title="Powiększenie dokumentu"
+                aria-label={t`Powiększenie dokumentu: ${zoomPercent}%`}
+                title={t('Powiększenie dokumentu')}
                 onClick={() => setZoomMenuOpen((open) => !open)}
                 className={`inline-flex items-center px-1.5 py-0.5 rounded-full font-mono text-meta font-medium transition-colors tabular-nums ${
                   zoomMenuOpen
@@ -1724,7 +1729,7 @@ const FolioDocumentViewInner = forwardRef<FolioDocumentViewHandle, Props>(functi
               {zoomMenuOpen && (
                 <div
                   role="menu"
-                  aria-label="Poziom powiększenia"
+                  aria-label={t('Poziom powiększenia')}
                   className="absolute right-0 bottom-full mb-1.5 w-24 bg-card border border-edge rounded-[12px] shadow-dialog py-1 z-40"
                 >
                   {ZOOM_PRESETS.map((preset) => {

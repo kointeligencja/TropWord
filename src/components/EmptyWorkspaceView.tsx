@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react';
+import { LanguageSwitch } from './LanguageSwitch';
 import { AlertCircle, FilePlus2, FileText, FolderOpen, RefreshCw, Upload } from 'lucide-react';
+import { t, tm } from '../i18n';
 
 export interface EmptyWorkspaceFileItem {
   fileName: string;
@@ -38,7 +40,7 @@ export function EmptyWorkspaceView({
     try {
       await onUploadFile(file);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się wgrać pliku .docx.');
+      setError(err instanceof Error ? err.message : t('Nie udało się wgrać pliku .docx.'));
     } finally {
       setBusy(null);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -52,7 +54,7 @@ export function EmptyWorkspaceView({
     try {
       await onOpenFile(relativePath);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się otworzyć dokumentu.');
+      setError(err instanceof Error ? err.message : t('Nie udało się otworzyć dokumentu.'));
     } finally {
       setBusy(null);
     }
@@ -65,7 +67,7 @@ export function EmptyWorkspaceView({
     try {
       await onRefresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się odświeżyć katalogu roboczego.');
+      setError(err instanceof Error ? err.message : t('Nie udało się odświeżyć katalogu roboczego.'));
     } finally {
       setBusy(null);
     }
@@ -94,21 +96,28 @@ export function EmptyWorkspaceView({
           dragging ? 'border-ink bg-selected/40' : 'border-rule'
         }`}
       >
+        <div className="flex justify-end"><LanguageSwitch /></div>
         <div className="flex items-start gap-3">
           <div className="w-10 h-10 rounded-[10px] bg-surface border border-rule flex items-center justify-center shrink-0 text-heading">
             <FolderOpen className="w-5 h-5" />
           </div>
           <div className="min-w-0 space-y-1">
             <h1 className="text-dialog-title font-medium text-heading">
-              {hasFiles ? 'Wybierz lub utwórz dokument' : 'Katalog roboczy jest pusty'}
+              {hasFiles ? t('Wybierz lub utwórz dokument') : t('Katalog roboczy jest pusty')}
             </h1>
             <p className="text-ui text-muted leading-relaxed">
               {hasFiles
-                ? 'Nie otwarto automatycznie żadnego pliku. Wybierz dokument z listy, utwórz nowy z szablonu albo wgraj plik .docx.'
-                : 'Utwórz nowy dokument z szablonu Legal Design albo wgraj (lub przeciągnij tutaj) plik .docx. Oryginały klientów nigdy nie są nadpisywane.'}
+                ? t('Nie otwarto automatycznie żadnego pliku. Wybierz dokument z listy, utwórz nowy z szablonu albo wgraj plik .docx.')
+                : t('Utwórz nowy dokument z szablonu Legal Design albo wgraj (lub przeciągnij tutaj) plik .docx. Oryginały klientów nigdy nie są nadpisywane.')}
             </p>
           </div>
         </div>
+
+        <p data-testid="empty-next-step" className="text-ui text-heading leading-relaxed">
+          {hasFiles
+            ? t`Następny krok: napisz do asystenta AI „Otwórz ${files[0]!.fileName}” albo wybierz plik z listy poniżej.`
+            : t('Następny krok: skopiuj umowę (.docx) do folderu poniżej albo przeciągnij ją tutaj, a potem napisz do asystenta AI, żeby ją otworzył.')}
+        </p>
 
         {workspaceDir && (
           <div className="px-3 py-2 rounded-ui bg-surface border border-rule text-meta text-muted font-mono truncate" title={workspaceDir}>
@@ -123,7 +132,7 @@ export function EmptyWorkspaceView({
             className="flex items-start gap-2 px-3 py-2.5 rounded-ui border border-reject-border bg-reject-bg text-ui text-reject-ink"
           >
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{error}</span>
+            <span>{tm(error)}</span>
           </div>
         )}
 
@@ -135,9 +144,7 @@ export function EmptyWorkspaceView({
             onClick={onNewDocument}
             className="inline-flex items-center gap-2 px-4 py-2 text-ui font-medium action-primary disabled:opacity-50"
           >
-            <FilePlus2 className="w-4 h-4" />
-            Nowy dokument
-          </button>
+            <FilePlus2 className="w-4 h-4" />{t('Nowy dokument')}</button>
 
           <button
             type="button"
@@ -147,7 +154,7 @@ export function EmptyWorkspaceView({
             className="inline-flex items-center gap-2 px-4 py-2 text-ui font-medium action-secondary disabled:opacity-50"
           >
             <Upload className="w-4 h-4" />
-            {busy === 'upload' ? 'Wgrywanie…' : 'Wgraj plik .docx'}
+            {busy === 'upload' ? t('Wgrywanie…') : t('Wgraj plik .docx')}
           </button>
 
           <button
@@ -156,11 +163,9 @@ export function EmptyWorkspaceView({
             disabled={busy !== null}
             onClick={() => void handleRefresh()}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-ui text-muted hover:text-heading rounded-ui hover:bg-surface transition-colors disabled:opacity-50"
-            title="Sprawdź ponownie pliki w katalogu roboczym"
+            title={t('Sprawdź ponownie pliki w katalogu roboczym')}
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${busy === 'refresh' ? 'animate-spin' : ''}`} />
-            Odśwież
-          </button>
+            <RefreshCw className={`w-3.5 h-3.5 ${busy === 'refresh' ? 'animate-spin' : ''}`} />{t('Odśwież')}</button>
 
           <input
             ref={fileInputRef}
@@ -174,7 +179,7 @@ export function EmptyWorkspaceView({
 
         {hasFiles && (
           <div className="space-y-1.5 pt-2 border-t border-rule">
-            <div className="text-label font-medium text-muted">Pliki w katalogu roboczym</div>
+            <div className="text-label font-medium text-muted">{t('Pliki w katalogu roboczym')}</div>
             <div className="space-y-1 max-h-48 overflow-y-auto">
               {files.map((file) => (
                 <button
@@ -189,8 +194,7 @@ export function EmptyWorkspaceView({
                     <span className="truncate">{file.fileName}</span>
                   </span>
                   <span className="text-meta text-muted shrink-0">
-                    {Math.max(1, Math.round(file.sizeBytes / 1024))} KB
-                  </span>
+                    {Math.max(1, Math.round(file.sizeBytes / 1024))}{' '}{t('KB')}</span>
                 </button>
               ))}
             </div>

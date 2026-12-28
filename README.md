@@ -3,6 +3,8 @@
   <img src="docs/brand/tropword-logo.png" height="36" alt="TropWord">
 </picture>
 
+**Polski** · [English](README.en.md)
+
 # Lokalny edytor `.docx` ze śledzeniem zmian i serwerem MCP dla prawników
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
@@ -30,6 +32,9 @@ Lokalne, w 100% offline narzędzie open-source (dawna nazwa robocza: *LexDocx*) 
 1. **Folder programu (`TropWord`)** — ściągasz z GitHuba **raz** (np. do `~/Apps/TropWord`) i raz budujesz (`npm ci && npm run build`). Nigdy nie trzymasz w nim spraw ani dokumentów klientów.
 2. **Folder Twoich spraw (np. `~/Sprawy/Klient-X`)** — Twój zwykły folder na dysku z plikami `.docx`. TropWord otwiera wskazany katalog (`--workspace`), nigdy nie nadpisuje oryginałów i zapisuje pliki wynikowe obok nich.
 3. **Dwa okna obok siebie:** po jednej stronie Twój czat AI (Claude Desktop, Codex, Claude Code, T3 Code) podpięty przez MCP, po drugiej okno **TropWord** w przeglądarce (`127.0.0.1`, 100% lokalnie; układ dwukolumnowy kartka A4 + panel zmian działa już od `768 px` szerokości). Piszesz z AI, na żywo widzisz prawdziwe **Track Changes** i komentarze, klikasz **Przyjmij / Odrzuć**, robisz **Audyt** i eksportujesz gotowy plik dla klienta.
+
+## Claude Desktop bez Terminala (macOS)
+Dodatek `TropWord.mcpb` nie wymaga Node ani edycji konfiguracji: instalujesz go dwukrotnym kliknięciem i wskazujesz folder z umowami. Plik nie jest jeszcze publikowany — buduje się go z repozytorium: `npm ci && npm run build:mcpb` → `out/TropWord.mcpb`. Opis: [Instrukcja obsługi](docs/instrukcja-obslugi.md).
 
 ## Szybki start (Node.js 24+)
 ```bash
@@ -70,6 +75,8 @@ Udostępniane narzędzia MCP (9, w stałej kolejności): `open_document`, `inspe
 Gotowe fragmenty z rzeczywistym portem działającego Huba, ścieżką do `bin/lex-docx-mcp.mjs` i nazwiskiem autora możesz też skopiować jednym kliknięciem w aplikacji: **`⋯` → Połączenie z asystentem → Konfiguracja**.
 
 ### Claude Desktop (`claude_desktop_config.json`)
+Na macOS prościej jest zainstalować dodatek `TropWord.mcpb` (patrz wyżej) — wtedy tego wpisu nie dodawaj.
+
 ```json
 {
   "mcpServers": {
@@ -153,6 +160,9 @@ Projekt **TropWord** jest udostępniany na licencji **[Apache License 2.0](LICEN
 1. **Program folder (`TropWord`)** — cloned and built **once** (`npm ci && npm run build`). Keep no client files here.
 2. **Your case folder (e.g., `~/Cases/Client-X`)** — your normal `.docx` folder passed via `--workspace`. Originals stay read-only; working copies and client exports are written alongside them.
 3. **Two windows side by side** — your AI assistant (Claude Desktop, Codex, Claude Code, T3 Code) connected via MCP, and **TropWord** open locally in your browser (`127.0.0.1`; side-by-side A4 + change cards layout works from `768 px` width) showing live Track Changes, comments, audit, and export.
+
+### Claude Desktop without a terminal (macOS)
+The `TropWord.mcpb` extension needs no Node install and no config editing: double-click it and choose your contracts folder. It is not published yet; build it with `npm ci && npm run build:mcpb` → `out/TropWord.mcpb`. The editor window opens by itself in your default browser.
 
 ### Quick Start (Node.js 24+)
 ```bash

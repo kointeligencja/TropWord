@@ -40,6 +40,7 @@
 import type { EditorSaveOutcome } from '../api/hub-client';
 import { docxDirtyParagraphs } from './dirty-paragraphs';
 import { docxForeignPartChanges, FOREIGN_PART_MESSAGE } from './story-guard';
+import { msg, t } from '../i18n';
 
 /**
  * PR 6: User Timing around the steps of a save (`tropword:editor.save`, `tropword:foreignParts`, `tropword:editorSave`),
@@ -124,13 +125,13 @@ export const SAVE_TIMEOUT_MS = 15_000;
 export const retryDelayMs = (failures: number) => Math.min(30_000, 1000 * 2 ** Math.max(0, failures - 1));
 
 export const RELOAD_CONFIRM_MESSAGE = (revision: number) =>
-  `Wczytanie wersji z Hubu zastąpi treść okna. Poprawki wpisane w oknie po ostatnim udanym zapisie w Hubie (wersja ${revision}) nie są w Hubie i znikną z okna. Jeśli chcesz je zachować, najpierw pobierz swoją wersję (.docx). Wczytać wersję z Hubu?`;
+  t`Wczytanie wersji z Hubu zastąpi treść okna. Poprawki wpisane w oknie po ostatnim udanym zapisie w Hubie (wersja ${revision}) nie są w Hubie i znikną z okna. Jeśli chcesz je zachować, najpierw pobierz swoją wersję (.docx). Wczytać wersję z Hubu?`;
 
 export const NEWER_IN_HUB_MESSAGE = (hubRevision: number, revision: number) =>
-  `Hub ma nowszą wersję dokumentu (wersja ${hubRevision}), a okno ma niezapisane poprawki wersji ${revision}. Okno nie wczytało nowej wersji, żeby nie usunąć Twoich poprawek; pobierz swoją wersję albo wczytaj wersję z Hubu.`;
+  t`Hub ma nowszą wersję dokumentu (wersja ${hubRevision}), a okno ma niezapisane poprawki wersji ${revision}. Okno nie wczytało nowej wersji, żeby nie usunąć Twoich poprawek; pobierz swoją wersję albo wczytaj wersję z Hubu.`;
 
 export const RELOAD_ABORTED_MESSAGE =
-  'Nie wczytano wersji z Hubu: po potwierdzeniu treść okna się zmieniła (porównano treść okna z chwili potwierdzenia z treścią tuż przed wczytaniem). Okno zachowało całą swoją treść (także poprawki sprzed potwierdzenia); pobierz swoją wersję albo wczytaj wersję z Hubu ponownie.';
+  msg('Nie wczytano wersji z Hubu: po potwierdzeniu treść okna się zmieniła (porównano treść okna z chwili potwierdzenia z treścią tuż przed wczytaniem). Okno zachowało całą swoją treść (także poprawki sprzed potwierdzenia); pobierz swoją wersję albo wczytaj wersję z Hubu ponownie.');
 
 /** No baseline for the current editing view yet (folio created it lazily, after the window attached). */
 const UNKNOWN = Symbol('unknown baseline');

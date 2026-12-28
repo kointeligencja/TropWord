@@ -1,3 +1,4 @@
+import { isPolishDocument } from '../core/document-language';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -5146,6 +5147,11 @@ export class LexDocxHubService {
         if (scope === 'full_clean_no_track_changes' && model.mode !== 'draft') {
           // Checked: only the scope and the document's mode, which only the lawyer switches (A20 / PROP-11).
           const reason = `nie zastosowano: typografia całego dokumentu bez śledzenia zmian (full_clean_no_track_changes) wymaga trybu „draft”, który włącza wyłącznie prawnik w oknie TropWord; dokument jest w trybie „${model.mode}”.`;
+          this.appendLog(docId, { tool: 'apply_typography', status: 'rejected', summary: 'Nie zastosowano typografii.', reason });
+          return { status: 'rejected', reason, updatedSegments: 0, docRevision: model.docRevision };
+        }
+        if (!isPolishDocument(model)) {
+          const reason = 'nie zastosowano: dokument nie jest po polsku, a apply_typography stosuje polskie zasady (cudzysłowy „…”, twarde spacje po a, i, o, u, w, z); dokument się nie zmienił.';
           this.appendLog(docId, { tool: 'apply_typography', status: 'rejected', summary: 'Nie zastosowano typografii.', reason });
           return { status: 'rejected', reason, updatedSegments: 0, docRevision: model.docRevision };
         }

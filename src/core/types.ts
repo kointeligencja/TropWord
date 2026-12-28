@@ -715,6 +715,8 @@ export interface LegalAuditReport {
   docRevision: number;
   generatedAt: string;
   checksRun: AuditCheckType[];
+  /** Additive: set when the document is not in Polish; the checks written for Polish were then not run. */
+  documentLanguage?: 'other';
   /** Additive: WorkMode under which this audit was evaluated ('review' | 'draft'). */
   mode?: WorkMode;
   /** Additive: true when the report was produced with the opt-in orphan-space (twarde spacje) check. */

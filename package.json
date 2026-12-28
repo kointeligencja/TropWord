@@ -28,6 +28,7 @@
     "test:fuzz": "LEX_FUZZ_SEEDS=320 LEX_FUZZ_OPS=15 tsx --test src/hub/foreign-fuzz-extended.test.ts",
     "build": "vite build && node scripts/build-server.mjs",
     "build:server": "node scripts/build-server.mjs",
+    "build:mcpb": "npm run build && node scripts/build-mcpb.mjs",
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",

@@ -31,6 +31,8 @@ export function parseCookies(cookieHeader: string | undefined): Record<string, s
 const MAX_BROWSER_SESSIONS = 32;
 const MAX_LAUNCH_TOKENS = 16;
 
+export type LaunchTokenResult = 'ok' | 'used' | 'expired' | 'unknown' | 'malformed';
+
 export const hashSession = (id: string) => crypto.createHash('sha256').update(id).digest('hex');
 
 export interface BrowserSessionsOptions {
@@ -124,21 +126,29 @@ export function createBrowserSessions(options: BrowserSessionsOptions) {
   // the page exchanges it once for the HttpOnly session cookie. The session token itself is never
   // accepted here and is never handed out on the strength of an Origin header.
   const launchTokens = new Map<string, number>();
+  // Why a token no longer works, for the window's error screen and the log: hashes only, newest MAX_LAUNCH_TOKENS.
+  const deadTokens = new Map<string, 'used' | 'expired'>();
+  const retireToken = (value: string, why: 'used' | 'expired') => {
+    launchTokens.delete(value);
+    while (deadTokens.size >= MAX_LAUNCH_TOKENS) deadTokens.delete(deadTokens.keys().next().value as string);
+    deadTokens.set(hashSession(value), why);
+  };
   const issueLaunchToken = (): string => {
     const now = Date.now();
-    for (const [value, expires] of launchTokens) if (expires <= now) launchTokens.delete(value);
+    for (const [value, expires] of launchTokens) if (expires <= now) retireToken(value, 'expired');
     while (launchTokens.size >= MAX_LAUNCH_TOKENS) launchTokens.delete(launchTokens.keys().next().value as string);
     const value = crypto.randomBytes(32).toString('hex');
     launchTokens.set(value, now + launchTokenTtlMs);
     return value;
   };
-  const consumeLaunchToken = (supplied: string): boolean => {
+  const consumeLaunchToken = (supplied: string): LaunchTokenResult => {
+    if (!/^[0-9a-f]{64}$/i.test(supplied)) return 'malformed';
     let matched: string | undefined;
     for (const value of launchTokens.keys()) if (safeTimingEqual(supplied, value)) matched = value;
-    if (matched === undefined) return false;
-    const expires = launchTokens.get(matched)!;
-    launchTokens.delete(matched);
-    return expires > Date.now();
+    if (matched === undefined) return deadTokens.get(hashSession(supplied)) ?? 'unknown';
+    const live = launchTokens.get(matched)! > Date.now();
+    retireToken(matched, live ? 'used' : 'expired');
+    return live ? 'ok' : 'expired';
   };
 
   // Session verification middleware (PRD review pkt 11):
@@ -170,7 +180,7 @@ export function createBrowserSessions(options: BrowserSessionsOptions) {
       // hub) the window's write is refused, although the write token (the hub's, shared with the MCP client) is valid.
       if ((parseCookies(req.headers.cookie)[cookieName()] || '') && !validCookie) {
         res.status(401).json({
-          error: 'Sesja okna LexDocx wygasła; zapis odrzucono. Otwórz nowy adres z #token=… wypisany przez Hub albo poleceniem „lex-docx-mcp --print-url”.',
+          error: 'Sesja okna TropWord wygasła; zapis odrzucono. Poproś asystenta AI o ponowne otwarcie dokumentu albo otwórz nowy adres z #token=… (polecenie „tropword --print-url”).',
         });
         return;
       }

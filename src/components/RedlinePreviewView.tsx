@@ -6,9 +6,15 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { IntlProvider } from 'use-intl';
 import { DocxEditor, type DocxEditorRef } from '@stll/folio-react';
-import { messages as plMessages } from '@stll/folio-react/messages/pl';
+import { folioMessages } from './folio-messages';
+
 import '@stll/folio-react/editor.css';
 import { hubClient } from '../api/hub-client';
+import { t, tm, useLang } from '../i18n';
+
+const READONLY_CSS = ['Przyjmij zmianę', 'Odrzuć zmianę', 'Accept change', 'Reject change']
+  .map((label) => `.lexdocx-folio-readonly [aria-label="${label}"]`)
+  .join(', ') + ' { display: none !important; }';
 
 export interface RedlinePreviewHandle {
   scrollToParaId(paraId: string): boolean;
@@ -25,6 +31,7 @@ export const RedlinePreviewView = forwardRef<RedlinePreviewHandle, RedlinePrevie
     const editorRef = useRef<DocxEditorRef>(null);
     const noticeRef = useRef(onNotice);
     noticeRef.current = onNotice;
+    const lang = useLang();
     const [buffer, setBuffer] = useState<ArrayBuffer | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -68,7 +75,7 @@ export const RedlinePreviewView = forwardRef<RedlinePreviewHandle, RedlinePrevie
         })
         .catch((err) => {
           if (cancelled) return;
-          const msg = err instanceof Error ? err.message : 'Nie udało się wczytać pliku porównania.';
+          const msg = err instanceof Error ? err.message : t('Nie udało się wczytać pliku porównania.');
           setLoadError(msg);
           noticeRef.current(msg, 'error');
         });
@@ -80,15 +87,14 @@ export const RedlinePreviewView = forwardRef<RedlinePreviewHandle, RedlinePrevie
     if (loadError) {
       return (
         <div role="alert" className="flex-1 min-w-0 p-6 text-danger text-ui" data-testid="redline-preview-error">
-          {loadError}
+          {tm(loadError)}
         </div>
       );
     }
 
     if (!buffer) {
       return (
-        <div className="flex-1 min-w-0 p-6 text-label text-muted" data-testid="redline-preview-loading">
-          Wczytywanie podglądu porównania {fileName}…
+        <div className="flex-1 min-w-0 p-6 text-label text-muted" data-testid="redline-preview-loading">{t('Wczytywanie podglądu porównania')}{' '}{fileName}…
         </div>
       );
     }
@@ -100,12 +106,12 @@ export const RedlinePreviewView = forwardRef<RedlinePreviewHandle, RedlinePrevie
         data-redline-file={fileName}
       >
         <div className="relative flex-1 min-w-0 min-h-0 lexdocx-folio-readonly overflow-hidden">
-          <style>{'.lexdocx-folio-readonly [aria-label="Przyjmij zmianę"], .lexdocx-folio-readonly [aria-label="Odrzuć zmianę"] { display: none !important; }'}</style>
-          <IntlProvider locale="pl" messages={plMessages as never}>
+          <style>{READONLY_CSS}</style>
+          <IntlProvider locale={lang} messages={folioMessages(lang) as never}>
             <DocxEditor
               key={bytesUrl}
               ref={editorRef}
-              accessibleName={`Podgląd porównania (tylko do odczytu): ${fileName}`}
+              accessibleName={t`Podgląd porównania (tylko do odczytu): ${fileName}`}
               documentBuffer={buffer}
               mode="viewing"
               showToolbar={false}

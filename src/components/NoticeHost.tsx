@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { AlertCircle, CheckCircle2, X } from 'lucide-react';
 import { dismissNotice, getNoticeSnapshot, subscribeNotice } from '../app/notice-store';
+import { t, tm } from '../i18n';
 
 interface NoticeHostProps {
   /** `banner`: high-contrast top banner for error notices. `toast`: floating bottom-center info toast, fixed to the window and above open dialogs (render it outside the isolated workbench). */
@@ -37,12 +38,12 @@ export function NoticeHost({ variant, suppressExternalChangeDuplicate = false, s
       >
         <div className="flex items-start gap-2 min-w-0">
           <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-danger" aria-hidden="true" />
-          <span className="leading-snug break-words">{notice.message}</span>
+          <span className="leading-snug break-words">{tm(notice.message)}</span>
         </div>
         <button
           type="button"
           onClick={dismissNotice}
-          aria-label="Zamknij komunikat"
+          aria-label={t('Zamknij komunikat')}
           className="p-1 rounded-ui hover:bg-danger-strong/50 shrink-0 transition-colors"
         >
           <X className="w-3.5 h-3.5" aria-hidden="true" />
@@ -59,7 +60,7 @@ export function NoticeHost({ variant, suppressExternalChangeDuplicate = false, s
       className="fixed bottom-3 left-3 z-[60] max-w-[min(380px,calc(100%-2rem))] bg-tooltip text-on-tooltip border border-white/10 rounded-ui shadow-dialog px-3.5 py-2 text-label flex items-start gap-2.5"
     >
       <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5 text-confirm-dot" aria-hidden="true" />
-      <span className="leading-snug break-words min-w-0">{notice.message}</span>
+      <span className="leading-snug break-words min-w-0">{tm(notice.message)}</span>
       {notice.action && (
         <button
           type="button"
@@ -71,13 +72,13 @@ export function NoticeHost({ variant, suppressExternalChangeDuplicate = false, s
           }}
           className="px-2 py-0.5 rounded-ui bg-white/15 hover:bg-white/25 text-on-tooltip text-meta font-medium shrink-0 transition-colors"
         >
-          {notice.action.label}
+          {tm(notice.action.label)}
         </button>
       )}
       <button
         type="button"
         onClick={dismissNotice}
-        aria-label="Zamknij komunikat"
+        aria-label={t('Zamknij komunikat')}
         className="p-0.5 rounded-full opacity-75 hover:opacity-100 shrink-0 transition-opacity"
       >
         <X className="w-3.5 h-3.5" aria-hidden="true" />

@@ -27,6 +27,12 @@
    - Plik oryginalny `X.docx` jest traktowany wyłącznie do odczytu; zapisy trafiają atomowo do plików pochodnych (`X.asystent.docx`, `X.asystent.session.json`, `X.klient.docx`, `X.final.docx`, `X.final.pdf`, `X.redline.docx`).
    - Przed eksportem dla klienta uruchamiany jest skan wycieków tożsamości asystenta, metadanych oraz tekstu ukrytego (`w:vanish`), a strażnik cudzego XML blokuje nieautoryzowaną modyfikację zmian i komentarzy drugiej strony.
 
+### Dodatek do Claude Desktop (`TropWord.mcpb`)
+
+Zasady są te same, z dwiema różnicami: Hub działa w jednym procesie z serwerem MCP (nie jako osobny proces) i sam otwiera okno edytora w domyślnej przeglądarce, gdy żadne nie jest połączone. Adres z jednorazowym tokenem trafia wprost do systemowego polecenia otwarcia przeglądarki; nie ma go w odpowiedziach narzędzi MCP ani w dziennikach. Liczbę połączonych okien odczytuje `GET /api/windows` (wymaga tokenu Huba).
+
+**Nie wklejaj adresu `#token=…` do przeglądarki, którą steruje asystent AI** (np. wbudowanej w Claude), i nie proś asystenta o uruchomienie `--print-url`: w obu przypadkach model może zobaczyć token.
+
 ### Czego model bezpieczeństwa NIE chroni (poza zakresem)
 
 - **Złośliwy proces uruchomiony na tym samym koncie użytkownika systemu operacyjnego** (ma taki sam dostęp do `~/.lex-docx-mcp/` i katalogu spraw `--workspace` jak sam użytkownik).
@@ -54,6 +60,7 @@ Prosimy **nie otwierać publicznych zgłoszeń (Issues)** dla niezałatanych luk
 
 - **Loopback binding only:** The Hub listens exclusively on loopback (`127.0.0.1` by default, `127.0.0.0/8`, or `::1`) and refuses non-loopback addresses (`server.ts`).
 - **Authentication & CSRF protection:** Strict `Host` and `Origin` checks; one-time launch token (`/#token=…`, 10-minute TTL) exchanged on loopback for an `HttpOnly; SameSite=Strict` browser session cookie (`lex_docx_session_<port>`); all HTTP mutations require the explicit `X-LexDocx-Token` header verified with `crypto.timingSafeEqual`; WebSocket `/ws` requires an active session and closes (`4401`) on expiry.
+- **Claude Desktop extension (`TropWord.mcpb`):** same rules; the Hub runs inside the MCP process and opens the editor in the default browser by itself. The one-time URL goes only to the system browser opener, never into tool answers or logs. Do not paste a `#token=` URL into a browser an AI assistant controls, or ask an assistant to run `--print-url`: the model can then see the token.
 - **Local secret storage:** Hub discovery (`hub-<port>.json`) and hashed browser session records (`browser-sessions-<port>.json`) are stored in `~/.lex-docx-mcp/` (`LEX_HUB_STATE_DIR`) with `0700`/`0600` permissions and UID verification on POSIX, never inside `--workspace` or `dist/`.
 - **Workspace isolation & document safety:** All workspace file access is validated via `realpath` (`resolveSandboxPath`); originals (`X.docx`) are read-only; client exports run an automated leak scan for assistant identity, metadata, and hidden text (`w:vanish`).
 - **Out of scope:** Compromise of the same OS user account, manually exposing the Hub beyond loopback via proxies/tunnels, and data handling by external MCP AI clients configured by the user.
