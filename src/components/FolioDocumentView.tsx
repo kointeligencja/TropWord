@@ -69,6 +69,7 @@ import {
   type SelectionPillPosition,
 } from './SelectionTaskOverlay';
 import { isFolioAppShortcut, shouldIgnoreAssignShortcutElement } from './folio-shortcuts';
+import { focusIsFree } from './useModalFocus';
 
 export { isFolioAppShortcut };
 
@@ -825,10 +826,40 @@ const FolioDocumentViewInner = forwardRef<FolioDocumentViewHandle, Props>(functi
     setZoomMenuOpen(false);
   };
 
+  const bodyView = () => (editorRef.current?.getEditorRef()?.getView() as unknown as PmView | null | undefined) ?? pmView.current;
+
+  /**
+   * Owner rule 2026-12-24: every action leaves the cursor where it is needed next. Closing Folio's own Find panel or
+   * sending a new comment in the margin removes the field that had the keyboard; if nothing else took it, the caret
+   * goes back to the contract (never over a modal window or another focused field).
+   */
+  const refocusAfterPanelCloses = () => {
+    let frames = 0;
+    const attempt = () => {
+      if (document.querySelector('[aria-modal="true"]')) return;
+      if (wrapper.current?.querySelector('.docx-find-replace-dialog')) return;
+      if (!focusIsFree()) {
+        // The comment field is removed a frame after the comment appears: wait for it to go, never take a live field.
+        const active = document.activeElement;
+        if (active && active.closest('.docx-comments-sidebar') && frames++ < 30) window.requestAnimationFrame(attempt);
+        return;
+      }
+      const viewInstance = (editorRef.current?.getEditorRef()?.getView() as unknown as { focus?: () => void } | null | undefined) ?? pmView.current;
+      if (typeof viewInstance?.focus === 'function') {
+        viewInstance.focus();
+        return;
+      }
+      focusWhenReady.current = true;
+      editorRef.current?.ensureEditorView({ focus: false });
+    };
+    window.requestAnimationFrame(attempt);
+  };
+
   useEffect(() => {
     const root = wrapper.current;
     if (!root || typeof MutationObserver === 'undefined') return;
     let last: 'drawer' | 'column' | null = null;
+    let findWasOpen = Boolean(root.querySelector('.docx-find-replace-dialog'));
     const readSurface = (): 'drawer' | 'column' | null => {
       const aside = root.querySelector('.docx-comments-sidebar');
       if (!aside) return null;
@@ -842,6 +873,9 @@ const FolioDocumentViewInner = forwardRef<FolioDocumentViewHandle, Props>(functi
         setCommentsSidebarOpen(next !== null);
         onCommentsSurfaceRef.current?.(next);
       }
+      const findOpen = Boolean(root.querySelector('.docx-find-replace-dialog'));
+      if (findWasOpen && !findOpen) refocusAfterPanelCloses();
+      findWasOpen = findOpen;
     };
     emitIfChanged();
     const observer = new MutationObserver(emitIfChanged);
@@ -858,6 +892,27 @@ const FolioDocumentViewInner = forwardRef<FolioDocumentViewHandle, Props>(functi
         setCommentsSidebarOpen(false);
         onCommentsSurfaceRef.current?.(null);
       }
+    };
+  }, [initial]);
+
+  // Sending a comment or reply from the margin removes its field: once it is gone, the caret goes back to the text.
+  useEffect(() => {
+    const root = wrapper.current;
+    if (!root) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.isComposing || !(event.key === 'Escape' || (event.key === 'Enter' && !event.shiftKey))) return;
+      const target = event.target;
+      if (target instanceof HTMLTextAreaElement && target.closest('.docx-comments-sidebar')) refocusAfterPanelCloses();
+    };
+    const onClick = (event: MouseEvent) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('.docx-comments-sidebar button')) refocusAfterPanelCloses();
+    };
+    root.addEventListener('keydown', onKeyDown, true);
+    root.addEventListener('click', onClick, true);
+    return () => {
+      root.removeEventListener('keydown', onKeyDown, true);
+      root.removeEventListener('click', onClick, true);
     };
   }, [initial]);
   /** R3n D3a: input held during an assistant operation, typed when the hold ends (R3o B2: with where it was typed). */
@@ -891,8 +946,6 @@ const FolioDocumentViewInner = forwardRef<FolioDocumentViewHandle, Props>(functi
   const lastActivity = useRef(0);
   /** R3n D3c: the lawyer's unsaved edits next to the hub's version (shown on a conflict, and what was not moved). */
   const [edits, setEdits] = useState<{ list: ConflictEdit[]; moved: number | null } | null>(null);
-  /** The body's editing view, looked up each time (folio may create a new one when it loads a document). */
-  const bodyView = () => (editorRef.current?.getEditorRef()?.getView() as unknown as PmView | null | undefined) ?? pmView.current;
   /** R3n D3b: the caret paragraph while the lawyer is active in the window (focused, input or click recently). */
   const activeCaretParaId = (): string | null => {
     const current = bodyView();
